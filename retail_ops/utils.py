@@ -139,7 +139,10 @@ def get_branch(branch):
 	"""Return branch settings as a dict, cached for the duration of the request."""
 	if not branch:
 		frappe.throw(_("Branch is required"), frappe.ValidationError)
-	cache = frappe.local.__dict__.setdefault("retail_ops_branches", {})
+	cache = getattr(frappe.local, "retail_ops_branches", None)
+	if cache is None:
+		cache = {}
+		frappe.local.retail_ops_branches = cache
 	if branch in cache:
 		return cache[branch]
 
