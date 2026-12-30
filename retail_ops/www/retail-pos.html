@@ -59,6 +59,23 @@
 	</div>
 
 	<main class="rp-main">
+		<section class="rp-history" id="rp-history" aria-label="Bill history">
+			<div class="rp-history-head">
+				<strong>History</strong>
+				<div class="rp-history-search">
+					<input id="rp-history-query" type="search" autocomplete="off" placeholder="Bill no, customer, mobile or product" />
+					<button class="rp-btn" id="rp-history-refresh" type="button">Refresh</button>
+				</div>
+				<div class="rp-chips" id="rp-history-types">
+					<button class="rp-chip is-active" type="button" data-history-type="All">All</button>
+					<button class="rp-chip" type="button" data-history-type="Sales">Sales</button>
+					<button class="rp-chip" type="button" data-history-type="Returns">Returns</button>
+				</div>
+			</div>
+			<div class="rp-history-list" id="rp-history-list"></div>
+			<div class="rp-empty" id="rp-history-empty" hidden>No bills match.</div>
+		</section>
+
 		<section class="rp-catalog">
 			<div class="rp-search">
 				<input id="rp-search" type="search" autocomplete="off" placeholder="Scan barcode or search product (F2)" />
@@ -74,6 +91,7 @@
 			<div class="rp-cart-head">
 				<strong>Current bill</strong>
 				<span class="rp-cart-head-actions">
+					<button class="rp-link" id="rp-history-open" type="button">History</button>
 					<button class="rp-link" id="rp-return" type="button">Return</button>
 					<button class="rp-link" id="rp-clear">Clear</button>
 				</span>
@@ -124,6 +142,9 @@
 		<button class="rp-tab" type="button" data-tab="cart" aria-selected="false">
 			<span>Bill <span class="rp-tab-count" id="rp-tab-count" hidden>0</span></span>
 			<span class="rp-tab-total" id="rp-tab-total"></span>
+		</button>
+		<button class="rp-tab" type="button" data-tab="history" aria-selected="false">
+			<span>History</span>
 		</button>
 		<button class="rp-tab" type="button" data-tab="menu" aria-selected="false">
 			<span>Day &amp; sync</span>

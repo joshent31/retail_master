@@ -28,10 +28,12 @@
 		tenderedTouched: false,
 		syncing: false,
 		online: navigator.onLine,
+		history: { bills: [], query: "", docType: "All", loading: false, loaded: false, error: null, seq: 0 },
 	};
 
 	var dom = {};
 	var moneyFormatter = null;
+	var historyTimer = null;
 
 	/* ------------------------------------------------------------------ utils */
 	function esc(value) {
@@ -168,6 +170,13 @@
 			"rp-loyalty-points",
 			"rp-total-offer",
 			"rp-return",
+			"rp-history-open",
+			"rp-history",
+			"rp-history-query",
+			"rp-history-refresh",
+			"rp-history-types",
+			"rp-history-list",
+			"rp-history-empty",
 			"rp-total-net",
 			"rp-total-discount",
 			"rp-total-tax",
@@ -195,6 +204,10 @@
 	function bindEvents() {
 		dom["rp-branch"].addEventListener("change", function () {
 			selectBranch(this.value);
+			state.history.loaded = false;
+			if (state.tab === "history") {
+				loadHistory();
+			}
 		});
 		dom["rp-warehouse"].addEventListener("change", function () {
 			selectWarehouse(this.value);
@@ -300,6 +313,49 @@
 		});
 		dom["rp-customer-due"].addEventListener("click", openCollectDue);
 		dom["rp-return"].addEventListener("click", openReturn);
+		dom["rp-history-open"].addEventListener("click", function () {
+			setTab("history");
+		});
+		dom["rp-history-refresh"].addEventListener("click", function () {
+			state.history.loaded = false;
+			loadHistory();
+		});
+		dom["rp-history-query"].addEventListener("input", function () {
+			var value = this.value.trim();
+			if (historyTimer) {
+				global.clearTimeout(historyTimer);
+			}
+			historyTimer = global.setTimeout(function () {
+				state.history.query = value;
+				state.history.loaded = false;
+				loadHistory();
+			}, 350);
+		});
+		dom["rp-history-types"].addEventListener("click", function (event) {
+			var chip = event.target.closest("[data-history-type]");
+			if (!chip) {
+				return;
+			}
+			state.history.docType = chip.getAttribute("data-history-type") || "All";
+			Array.prototype.forEach.call(dom["rp-history-types"].querySelectorAll("[data-history-type]"), function (button) {
+				button.classList.toggle("is-active", button === chip);
+			});
+			state.history.loaded = false;
+			loadHistory();
+		});
+		dom["rp-history-list"].addEventListener("click", function (event) {
+			var button = event.target.closest("[data-history-action]");
+			if (!button || button.disabled) {
+				return;
+			}
+			var invoice = button.getAttribute("data-invoice");
+			var action = button.getAttribute("data-history-action");
+			if (action === "reprint") {
+				reprintBill(invoice, button);
+			} else if (action === "return") {
+				openReturnForBill(invoice);
+			}
+		});
 		dom["rp-tendered"].addEventListener("input", function () {
 			state.tenderedTouched = true;
 		});
@@ -342,6 +398,10 @@
 				applyBootstrap(detail.catalog);
 			}
 			RetailSync.refreshPending();
+			state.history.loaded = false;
+			if (state.tab === "history") {
+				loadHistory();
+			}
 		});
 		global.addEventListener("retail:item-synced", function (event) {
 			var detail = event.detail || {};
@@ -654,11 +714,11 @@
 	/* The tab bar only exists on phones; on wider screens the CSS ignores the
 	 * classes and shows the catalog and bill side by side. */
 	function setTab(tab) {
-		if (["products", "cart", "menu"].indexOf(tab) === -1) {
+		if (["products", "cart", "menu", "history"].indexOf(tab) === -1) {
 			tab = "products";
 		}
 		state.tab = tab;
-		["products", "cart", "menu"].forEach(function (name) {
+		["products", "cart", "menu", "history"].forEach(function (name) {
 			dom["rp-app"].classList.toggle("is-tab-" + name, name === tab);
 		});
 		Array.prototype.forEach.call(dom["rp-tabbar"].querySelectorAll("[data-tab]"), function (button) {
@@ -666,6 +726,9 @@
 			button.classList.toggle("is-active", active);
 			button.setAttribute("aria-selected", active ? "true" : "false");
 		});
+		if (tab === "history") {
+			loadHistory();
+		}
 	}
 
 	/* ------------------------------------------------------------------ render */
@@ -1605,6 +1668,10 @@
 					return;
 				}
 				toast("Credit note " + (result.invoice || "") + " recorded", "success");
+				state.history.loaded = false;
+				if (state.tab === "history") {
+					loadHistory();
+				}
 				showReturnReceipt(detail, lines, mode, result);
 			})
 			.catch(function (error) {
@@ -1658,6 +1725,235 @@
 			is_return: true,
 		};
 		showReceipt(receipt, { status: (result && result.status) || "created", invoice: result && result.invoice });
+	}
+
+	/* ---------------------------------------------------------------- history */
+	/* Lists the branch's bills from the server with the customer and the
+	 * products bought. From a bill the cashier can reprint it or start a
+	 * return, which reuses the same return form as the "Return" link. */
+	function loadHistory() {
+		var history = state.history;
+		if (!dom["rp-history-list"]) {
+			return;
+		}
+		if (!navigator.onLine) {
+			history.loading = false;
+			history.error = "History needs a connection to the internet.";
+			renderHistory();
+			return;
+		}
+		var seq = history.seq + 1;
+		history.seq = seq;
+		history.loading = true;
+		history.error = null;
+		renderHistory();
+		RetailSync.api("history.list_bills", {
+			branch: state.branch ? state.branch.name : null,
+			query: history.query || null,
+			doc_type: history.docType || "All",
+			limit: 50,
+		})
+			.then(function (outcome) {
+				if (seq !== history.seq) {
+					return;
+				}
+				history.loading = false;
+				history.loaded = true;
+				history.bills = (outcome && outcome.bills) || [];
+				renderHistory();
+			})
+			.catch(function (error) {
+				if (seq !== history.seq) {
+					return;
+				}
+				history.loading = false;
+				history.error = (error && error.message) || "Could not load the history";
+				renderHistory();
+			});
+	}
+
+	function billWhen(value) {
+		return String(value || "").replace("T", " ").slice(0, 16);
+	}
+
+	function renderHistory() {
+		var history = state.history;
+		var list = dom["rp-history-list"];
+		if (!list) {
+			return;
+		}
+		if (history.error) {
+			list.innerHTML = '<div class="rp-empty">' + esc(history.error) + "</div>";
+			dom["rp-history-empty"].hidden = true;
+			return;
+		}
+		if (history.loading && !history.bills.length) {
+			list.innerHTML = '<div class="rp-empty">Loading bills…</div>';
+			dom["rp-history-empty"].hidden = true;
+			return;
+		}
+		if (!history.bills.length) {
+			list.innerHTML = "";
+			dom["rp-history-empty"].hidden = false;
+			return;
+		}
+		dom["rp-history-empty"].hidden = true;
+		list.innerHTML = history.bills.map(renderBillCard).join("");
+	}
+
+	function renderBillCard(bill) {
+		var isReturn = !!bill.is_return;
+		var customer = bill.customer_name || "Walk-in customer";
+		var meta = [
+			bill.name,
+			billWhen(bill.posting_datetime),
+			bill.payment_mode || "",
+			((bill.items || []).length + (bill.items && bill.items.length === 1 ? " item" : " items")),
+		]
+			.filter(Boolean)
+			.join(" · ");
+		var badges = "";
+		if (isReturn) {
+			badges +=
+				' <span class="rp-badge is-return">Return' +
+				(bill.return_against ? " · " + esc(bill.return_against) : "") +
+				"</span>";
+		} else if (bill.partly_returned) {
+			badges += ' <span class="rp-badge is-part">Partly returned</span>';
+		}
+		var items = (bill.items || [])
+			.map(function (item) {
+				var qty = isReturn ? Math.abs(num(item.qty)) : num(item.qty);
+				return (
+					"<li><span>" +
+					esc(item.item_name) +
+					" × " +
+					esc(qty) +
+					"</span><span>" +
+					esc(money(item.total_amount)) +
+					"</span></li>"
+				);
+			})
+			.join("");
+		var canReturn = !isReturn && bill.can_return && state.can.create_return !== false;
+		var actions =
+			'<div class="rp-bill-actions">' +
+			'<button class="rp-btn" type="button" data-history-action="reprint" data-invoice="' +
+			esc(bill.name) +
+			'">Reprint</button>' +
+			(isReturn
+				? ""
+				: '<button class="rp-btn" type="button" data-history-action="return" data-invoice="' +
+				  esc(bill.name) +
+				  '"' +
+				  (canReturn ? "" : " disabled") +
+				  ">" +
+				  (bill.can_return ? "Return" : "Fully returned") +
+				  "</button>") +
+			"</div>";
+		return (
+			'<div class="rp-bill">' +
+			'<div class="rp-bill-head"><div>' +
+			'<div class="rp-bill-customer">' +
+			esc(customer) +
+			(bill.customer_mobile ? ' <span class="rp-muted">' + esc(bill.customer_mobile) + "</span>" : "") +
+			badges +
+			"</div>" +
+			'<div class="rp-bill-meta">' +
+			esc(meta) +
+			"</div></div>" +
+			'<div class="rp-bill-total">' +
+			esc(money(isReturn ? -Math.abs(num(bill.grand_total)) : bill.grand_total)) +
+			"</div></div>" +
+			(items ? '<ul class="rp-bill-items">' + items + "</ul>" : "") +
+			actions +
+			"</div>"
+		);
+	}
+
+	function openReturnForBill(invoice) {
+		if (state.can.create_return === false) {
+			toast("You are not allowed to take returns", "error");
+			return;
+		}
+		if (!navigator.onLine) {
+			toast("Returns need a connection to look up the bill", "error");
+			return;
+		}
+		openModal({
+			title: "Return " + invoice,
+			html: '<p class="rp-muted">Loading bill…</p>',
+			hideOk: true,
+			cancelText: "Cancel",
+		});
+		loadReturnable(invoice);
+	}
+
+	function receiptFromBill(detail) {
+		var returns = !!detail.is_return;
+		var modes = (detail.payments || []).map(function (row) {
+			return row.mode;
+		});
+		var mode = modes.length === 1 ? modes[0] : modes.length ? modes.join(" + ") : "Paid";
+		if (returns && mode.indexOf("refund") === -1 && mode !== "Store credit") {
+			mode = mode === "Credit" ? "Store credit" : mode + " refund";
+		}
+		return {
+			lines: (detail.items || []).map(function (item) {
+				var qty = num(item.qty);
+				var amount = num(item.amount);
+				return {
+					item_name: item.item_name,
+					qty: qty,
+					rate: qty ? round(amount / qty) : num(item.rate),
+					total: round(amount),
+				};
+			}),
+			totals: {
+				net: num(detail.net_total),
+				discount: Math.abs(num(detail.discount_total)),
+				tax: num(detail.tax_total),
+				grand: num(detail.grand_total),
+			},
+			mode: mode,
+			tendered: returns
+				? num(detail.paid_amount) || num(detail.grand_total)
+				: num(detail.paid_amount) || num(detail.grand_total),
+			change: num(detail.change_amount),
+			customer: detail.customer_name || "",
+			gstin: detail.customer_gstin || "",
+			posting_datetime: detail.posting_datetime,
+			cashier: detail.cashier || "",
+			is_return: returns,
+		};
+	}
+
+	function reprintBill(invoice, button) {
+		if (!navigator.onLine) {
+			toast("Reprint needs a connection to load the bill", "error");
+			return;
+		}
+		var label = button.textContent;
+		button.disabled = true;
+		button.textContent = "Loading…";
+		RetailSync.api("history.get_bill", { invoice: invoice })
+			.then(function (detail) {
+				button.disabled = false;
+				button.textContent = label;
+				if (!detail || !detail.invoice) {
+					toast("Could not load that bill", "error");
+					return;
+				}
+				showReceipt(receiptFromBill(detail), { status: "created", invoice: detail.invoice }, {
+					title: (detail.is_return ? "Credit note " : "Bill ") + detail.invoice,
+					cancelText: "Close",
+				});
+			})
+			.catch(function (error) {
+				button.disabled = false;
+				button.textContent = label;
+				toast((error && error.message) || "Could not load that bill", "error");
+			});
 	}
 
 	/* --------------------------------------------------------------- install app */
@@ -2241,6 +2537,10 @@
 					});
 				}
 				showReceipt(receipt, result);
+				state.history.loaded = false;
+				if (state.tab === "history") {
+					loadHistory();
+				}
 				renderHeader();
 			})
 			.catch(function (error) {
@@ -2262,7 +2562,8 @@
 		renderProducts();
 	}
 
-	function showReceipt(receipt, result) {
+	function showReceipt(receipt, result, options) {
+		options = options || {};
 		var status = result ? result.status : "queued";
 		var badge = 'class="rp-badge is-pending">Pending sync';
 		if (status === "created") {
@@ -2293,14 +2594,16 @@
 			"</div>";
 
 		openModal({
-			title: receipt.is_return
-				? "Credit note saved"
-				: status === "created" || status === "duplicate"
-				? "Bill complete"
-				: "Bill saved",
+			title:
+				options.title ||
+				(receipt.is_return
+					? "Credit note saved"
+					: status === "created" || status === "duplicate"
+					? "Bill complete"
+					: "Bill saved"),
 			html: body,
 			hideOk: true,
-			cancelText: "New bill",
+			cancelText: options.cancelText || "New bill",
 		});
 
 		// Rendered up front so the share sheet opens straight from the tap (some

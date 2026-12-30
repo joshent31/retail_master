@@ -774,6 +774,143 @@ button.rp-pill {
 	display: block;
 }
 
+/* ------------------------------------------------------------------ history */
+/* The History tab lists the branch's bills with the products bought, so a
+   cashier can reprint a bill or start a return from it. On every screen width
+   it takes the place of the catalog and the cart. */
+.rp-history {
+	display: none;
+	grid-column: 1 / -1;
+	background: var(--rp-surface);
+	border: 1px solid var(--rp-border);
+	border-radius: var(--rp-radius);
+	box-shadow: var(--rp-shadow);
+	padding: 12px 14px 14px;
+}
+
+.rp-app.is-tab-history .rp-history {
+	display: block;
+}
+
+.rp-app.is-tab-history .rp-catalog,
+.rp-app.is-tab-history .rp-cart {
+	display: none;
+}
+
+.rp-history-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+	margin-bottom: 10px;
+}
+
+.rp-history-head strong {
+	font-size: 16px;
+}
+
+.rp-history-search {
+	display: flex;
+	gap: 8px;
+	flex: 1;
+	min-width: 220px;
+}
+
+.rp-history-search input {
+	flex: 1;
+	min-width: 0;
+	padding: 9px 11px;
+}
+
+.rp-history-head .rp-chips {
+	margin-bottom: 0;
+}
+
+.rp-history-list {
+	display: grid;
+	gap: 10px;
+}
+
+.rp-bill {
+	border: 1px solid var(--rp-border);
+	border-radius: 8px;
+	padding: 10px 12px;
+	background: #fff;
+}
+
+.rp-bill-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	align-items: flex-start;
+}
+
+.rp-bill-customer {
+	font-weight: 700;
+	font-size: 14px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+}
+
+.rp-bill-meta {
+	font-size: 11px;
+	color: var(--rp-muted);
+	margin-top: 2px;
+}
+
+.rp-bill-total {
+	font-weight: 700;
+	font-size: 15px;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.rp-bill-items {
+	list-style: none;
+	margin: 8px 0 0;
+	padding: 8px 0 0;
+	border-top: 1px dashed var(--rp-border);
+	display: grid;
+	gap: 4px;
+	font-size: 12px;
+}
+
+.rp-bill-items li {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.rp-bill-items li span:last-child {
+	font-variant-numeric: tabular-nums;
+	color: var(--rp-muted);
+	white-space: nowrap;
+}
+
+.rp-bill-actions {
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+	margin-top: 10px;
+}
+
+.rp-bill-actions .rp-btn {
+	padding: 6px 10px;
+	font-size: 12px;
+}
+
+.rp-badge.is-return {
+	background: #fdecea;
+	color: var(--rp-danger);
+}
+
+.rp-badge.is-part {
+	background: #fdf0e6;
+	color: var(--rp-warn);
+}
+
 /* ------------------------------------------------------------- install prompt */
 button.rp-pill.rp-install {
 	background: #e6f4ec;
@@ -941,6 +1078,20 @@ button.rp-pill.rp-install {
 		grid-template-columns: 1fr;
 		gap: 10px;
 		padding: 10px 10px calc(80px + env(safe-area-inset-bottom));
+	}
+
+	.rp-history {
+		padding: 10px;
+	}
+
+	.rp-history-search input {
+		padding: 10px;
+		font-size: 15px;
+	}
+
+	.rp-bill-actions .rp-btn {
+		padding: 9px 12px;
+		font-size: 13px;
 	}
 
 	.rp-catalog {
