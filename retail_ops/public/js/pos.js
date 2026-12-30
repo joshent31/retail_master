@@ -354,6 +354,8 @@
 				reprintBill(invoice, button);
 			} else if (action === "return") {
 				openReturnForBill(invoice);
+			} else if (action === "reorder") {
+				reorderBill(invoice, button);
 			}
 		});
 		dom["rp-tendered"].addEventListener("input", function () {
@@ -1821,6 +1823,9 @@
 		} else if (bill.partly_returned) {
 			badges += ' <span class="rp-badge is-part">Partly returned</span>';
 		}
+		if (bill.reminded) {
+			badges += ' <span class="rp-badge is-part">Reminder sent</span>';
+		}
 		var items = (bill.items || [])
 			.map(function (item) {
 				var qty = isReturn ? Math.abs(num(item.qty)) : num(item.qty);
@@ -1836,8 +1841,16 @@
 			})
 			.join("");
 		var canReturn = !isReturn && bill.can_return && state.can.create_return !== false;
+		var canReorder = !isReturn && (bill.items || []).length > 0;
 		var actions =
 			'<div class="rp-bill-actions">' +
+			(isReturn
+				? ""
+				: '<button class="rp-btn" type="button" data-history-action="reorder" data-invoice="' +
+				  esc(bill.name) +
+				  '"' +
+				  (canReorder ? "" : " disabled") +
+				  ">Reorder</button>") +
 			'<button class="rp-btn" type="button" data-history-action="reprint" data-invoice="' +
 			esc(bill.name) +
 			'">Reprint</button>' +
@@ -1954,6 +1967,105 @@
 				button.textContent = label;
 				toast((error && error.message) || "Could not load that bill", "error");
 			});
+	}
+
+	function reorderBill(invoice, button) {
+		if (!state.session) {
+			toast("Open the day before billing", "error");
+			return;
+		}
+		if (!navigator.onLine) {
+			toast("Reorder needs a connection to load the bill", "error");
+			return;
+		}
+		var label = button.textContent;
+		button.disabled = true;
+		button.textContent = "Loading…";
+		RetailSync.api("history.get_bill", { invoice: invoice })
+			.then(function (detail) {
+				button.disabled = false;
+				button.textContent = label;
+				if (!detail || !detail.invoice) {
+					toast("Could not load that bill", "error");
+					return;
+				}
+				if (detail.is_return) {
+					toast("Reorder is only for sales bills", "error");
+					return;
+				}
+				if (state.cart.length) {
+					openModal({
+						title: "Reorder " + detail.invoice,
+						html: '<p class="rp-muted">Replace the current bill with the items from this bill?</p>',
+						okText: "Replace",
+						onConfirm: function () {
+							fillReorder(detail);
+						},
+					});
+				} else {
+					fillReorder(detail);
+				}
+			})
+			.catch(function (error) {
+				button.disabled = false;
+				button.textContent = label;
+				toast((error && error.message) || "Could not load that bill", "error");
+			});
+	}
+
+	function fillReorder(detail) {
+		if (!state.session) {
+			toast("Open the day before billing", "error");
+			return;
+		}
+		var lines = [];
+		var missing = [];
+		(detail.items || []).forEach(function (item) {
+			var product = state.productIndex.get(item.product);
+			if (!product) {
+				missing.push(item.item_name || item.product);
+				return;
+			}
+			lines.push({
+				product: product.name,
+				item_name: product.product_name || item.item_name || product.name,
+				item_code: product.item_code || item.item_code,
+				uom: product.uom,
+				rate: num(product.rate),
+				tax_rate: num(product.tax_rate),
+				qty: Math.abs(num(item.qty)) || 1,
+				discount: 0,
+			});
+		});
+		if (!lines.length) {
+			toast("None of those products are in the catalog", "error");
+			return;
+		}
+		state.cart = lines;
+		state.customer = {
+			id: null,
+			name: detail.customer_name || "",
+			mobile: detail.customer_mobile || "",
+			gstin: detail.customer_gstin || "",
+			points: 0,
+			due: 0,
+		};
+		state.loyaltyPoints = 0;
+		state.tenderedTouched = false;
+		dom["rp-customer-name"].value = state.customer.name;
+		dom["rp-customer-mobile"].value = state.customer.mobile;
+		dom["rp-customer-gstin"].value = state.customer.gstin;
+		applyLineOffers();
+		saveCart();
+		setTab("cart");
+		renderCart();
+		if (state.customer.mobile) {
+			lookupCustomer(state.customer.mobile);
+		}
+		toast("Reordered " + lines.length + " item" + (lines.length === 1 ? "" : "s") + " from " + detail.invoice, "success");
+		if (missing.length) {
+			toast("Not in catalog: " + missing.join(", "), "error");
+		}
 	}
 
 	/* --------------------------------------------------------------- install app */

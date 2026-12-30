@@ -17,6 +17,12 @@
   "template_name",
   "template_language",
   "body_parameters",
+  "section_reorder",
+  "reorder_reminder_enabled",
+  "reorder_days",
+  "column_break_reorder",
+  "reorder_template_name",
+  "reorder_template_language",
   "section_help",
   "setup_help"
  ],
@@ -99,6 +105,46 @@
    "fieldname": "body_parameters",
    "fieldtype": "Data",
    "label": "Body Parameters"
+  },
+  {
+   "fieldname": "section_reorder",
+   "fieldtype": "Section Break",
+   "label": "Reorder Reminder",
+   "depends_on": "enabled"
+  },
+  {
+   "default": "1",
+   "depends_on": "enabled",
+   "description": "Send one WhatsApp message to the customer asking to buy the same items again after the days below.",
+   "fieldname": "reorder_reminder_enabled",
+   "fieldtype": "Check",
+   "label": "Send Reorder Reminder"
+  },
+  {
+   "default": "30",
+   "depends_on": "eval:doc.reorder_reminder_enabled",
+   "description": "Days after the bill date. The daily scheduler sends the reminder once.",
+   "fieldname": "reorder_days",
+   "fieldtype": "Int",
+   "label": "Days After Bill"
+  },
+  {
+   "fieldname": "column_break_reorder",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.reorder_reminder_enabled",
+   "description": "Approved MARKETING or UTILITY template with two body parameters: customer name and item list. Leave empty to send plain text, which WhatsApp only allows inside the 24 hour customer service window.",
+   "fieldname": "reorder_template_name",
+   "fieldtype": "Data",
+   "label": "Reminder Template Name"
+  },
+  {
+   "default": "en",
+   "depends_on": "eval:doc.reorder_template_name",
+   "fieldname": "reorder_template_language",
+   "fieldtype": "Data",
+   "label": "Reminder Template Language"
   },
   {
    "fieldname": "section_help",

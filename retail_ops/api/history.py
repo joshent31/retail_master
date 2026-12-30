@@ -1,4 +1,4 @@
-"""Bill history for the POS: sales, credit notes, reprint and return.
+"""Bill history for the POS: sales, credit notes, reorder, reprint and return.
 
 The History tab lists the branch's submitted bills with the customer name,
 mobile number and the products bought on each bill. From a bill the cashier
@@ -98,6 +98,19 @@ def list_bills(branch=None, warehouse=None, query=None, doc_type="All", limit=50
 	names = [row.name for row in rows]
 	items_by_bill = {}
 	payments_by_bill = {}
+	reminded_bills = set()
+	if names:
+		for comment in frappe.get_all(
+			"Comment",
+			filters={
+				"reference_doctype": "Retail Invoice",
+				"reference_name": ["in", names],
+				"comment_type": "Info",
+				"content": ["like", "Reorder reminder sent%"],
+			},
+			fields=["reference_name"],
+		):
+			reminded_bills.add(comment.reference_name)
 	if names:
 		for item in frappe.get_all(
 			"Retail Invoice Item",
@@ -153,6 +166,7 @@ def list_bills(branch=None, warehouse=None, query=None, doc_type="All", limit=50
 				"items": items_by_bill.get(row.name, []),
 				"can_return": bool(not is_return and remaining > 0.0005),
 				"partly_returned": bool(not is_return and returned > 0.0005),
+				"reminded": bool(row.name in reminded_bills),
 			}
 		)
 	return {"bills": bills}

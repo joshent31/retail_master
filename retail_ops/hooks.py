@@ -80,6 +80,14 @@ after_install = "retail_ops.install.after_install"
 after_migrate = "retail_ops.install.after_migrate"
 
 # ---------------------------------------------------------------------------
+# Scheduled jobs
+# ---------------------------------------------------------------------------
+# Daily reorder reminder: customers get one message a month after a bill.
+scheduler_events = {
+    "daily": ["retail_ops.reminders.send_due_reminders"],
+}
+
+# ---------------------------------------------------------------------------
 # Fixtures kept in sync with `bench export-fixtures`
 # ---------------------------------------------------------------------------
 fixtures = []
