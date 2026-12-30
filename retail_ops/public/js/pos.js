@@ -952,6 +952,11 @@
 					'<button class="rp-product" data-product="' +
 					esc(product.name) +
 					'">' +
+					(product.image
+						? '<img class="rp-product-img" src="' +
+						  esc(product.image) +
+						  '" alt="" loading="lazy" decoding="async">'
+						: "") +
 					'<span class="rp-product-name">' +
 					esc(product.product_name || product.name) +
 					"</span>" +

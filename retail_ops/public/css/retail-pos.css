@@ -327,6 +327,16 @@ button.rp-pill {
 	box-shadow: 0 2px 6px rgba(31, 122, 92, 0.12);
 }
 
+.rp-product-img {
+	display: block;
+	width: 100%;
+	height: 84px;
+	object-fit: cover;
+	border-radius: 6px;
+	background: #f2f4f7;
+	pointer-events: none;
+}
+
 .rp-product-name {
 	font-weight: 600;
 	font-size: 13px;
