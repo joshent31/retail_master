@@ -27,6 +27,16 @@
 		</div>
 
 		<div class="rp-status">
+			<label class="rp-language rp-field"><span>Language</span>
+				<select id="rp-language" aria-label="Language">
+					<option value="en" lang="en">English</option>
+					<option value="ta" lang="ta">தமிழ்</option>
+					<option value="kn" lang="kn">ಕನ್ನಡ</option>
+					<option value="hi" lang="hi">हिन्दी</option>
+					<option value="te" lang="te">తెలుగు</option>
+					<option value="ml" lang="ml">മലയാളം</option>
+				</select>
+			</label>
 			<button class="rp-pill" id="rp-day-pill" type="button" title="Day and sync settings">Day closed</button>
 			<span class="rp-pill" id="rp-net-pill">Checking…</span>
 			<span class="rp-queue" id="rp-queue" hidden></span>
@@ -181,11 +191,13 @@
 
 <div class="rp-toasts" id="rp-toasts" role="status" aria-live="polite"></div>
 
+<script type="application/json" id="rp-i18n-data">{{ pos_translations | tojson }}</script>
 <script>
 	window.RP_CONFIG = {
 		csrfToken: "{{ csrf_token }}",
 		user: "{{ user }}",
-		fullName: "{{ full_name }}"
+		fullName: "{{ full_name }}",
+		language: {{ pos_language | tojson }}
 	};
 </script>
 <script src="/assets/retail_ops/js/offline-db.js"></script>

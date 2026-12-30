@@ -18,6 +18,7 @@ import requests
 from frappe import _
 from frappe.utils import cint, flt, fmt_money, now
 
+from retail_ops.pos_languages import normalize_language, translate_label
 from retail_ops.utils import get_branch
 
 SETTINGS_DOCTYPE = "Retail WhatsApp Settings"
@@ -121,7 +122,8 @@ def _api_url(settings, path):
 # ---------------------------------------------------------------------------
 # Bill PDF
 # ---------------------------------------------------------------------------
-def get_bill_pdf(doc):
+def get_bill_pdf(doc, language="en"):
+	language = normalize_language(language)
 	branch = get_branch(doc.branch)
 	currency = branch.get("currency")
 	template_path = frappe.get_app_path("retail_ops", "templates", "print_formats", "retail_bill.html")
@@ -135,6 +137,8 @@ def get_bill_pdf(doc):
 			"currency": currency,
 			"money": lambda value: fmt_money(flt(value), currency=currency),
 			"printed_on": now(),
+			"language": language,
+			"tr": lambda label: translate_label(language, label),
 		},
 	)
 	from frappe.utils.pdf import get_pdf
@@ -226,7 +230,7 @@ def mark(doc, status, number=None, message_id=None, error=None):
 	)
 
 
-def send_bill(doc, number=None, force=False):
+def send_bill(doc, number=None, force=False, language="en"):
 	"""Send one submitted bill. Returns the outcome for the POS."""
 	settings = get_settings()
 	if not cint(settings.enabled):
@@ -241,7 +245,7 @@ def send_bill(doc, number=None, force=False):
 		frappe.throw(_("Bill {0} has no valid customer mobile number").format(doc.name))
 
 	try:
-		pdf, filename = get_bill_pdf(doc)
+		pdf, filename = get_bill_pdf(doc, language=language)
 		media_id = upload_media(settings, pdf, filename)
 		payload = _request(
 			"POST",
@@ -265,11 +269,11 @@ def send_bill(doc, number=None, force=False):
 	return {"status": "sent", "message_id": message_id, "phone": number}
 
 
-def send_bill_job(invoice):
+def send_bill_job(invoice, language="en"):
 	"""Background entry point used by auto-send."""
 	doc = frappe.get_doc("Retail Invoice", invoice)
 	try:
-		send_bill(doc)
+		send_bill(doc, language=language)
 	except Exception:
 		frappe.log_error(
 			title=_("WhatsApp bill {0}").format(invoice),
@@ -292,4 +296,5 @@ def maybe_send_after_submit(doc):
 		timeout=300,
 		enqueue_after_commit=True,
 		invoice=doc.name,
+		language=normalize_language(doc.flags.get("receipt_language")),
 	)

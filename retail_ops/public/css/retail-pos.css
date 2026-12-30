@@ -1484,3 +1484,19 @@ button.rp-pill.rp-install {
 @media (prefers-reduced-motion: reduce) {
 	.rp-product, .rp-toast { transition: none; animation: none; }
 }
+
+/* Language selection remains visible in the status header on phones. */
+.rp-language { flex: 0 0 auto; min-width: 0; }
+.rp-language select { min-width: 100px; max-width: 150px; }
+.rp-app[lang]:not([lang="en"]) .rp-product-name { -webkit-line-clamp: 3; }
+.rp-app[lang]:not([lang="en"]) .rp-tab { overflow-wrap: anywhere; }
+.rp-app[lang]:not([lang="en"]) .rp-cart-head { align-items: flex-start; }
+.rp-app[lang]:not([lang="en"]) .rp-line-title { line-height: 1.5; }
+.rp-modal .rp-receipt { font-family: "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", system-ui, sans-serif; overflow-wrap: anywhere; }
+@media (max-width: 820px) {
+	.rp-language select { min-height: 40px; font-size: 16px; }
+	.rp-language { max-width: 140px; }
+	.rp-status { justify-content: flex-start; }
+	.rp-cart-head-actions { flex-wrap: wrap; }
+	.rp-app[lang]:not([lang="en"]) .rp-tab { min-width: 0; font-size: 11px; }
+}

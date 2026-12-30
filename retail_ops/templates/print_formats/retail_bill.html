@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ language }}">
 <head>
 <meta charset="utf-8">
 <title>{{ doc.name }}</title>
 <style>
 	* { box-sizing: border-box; }
 	body {
-		font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+		font-family: "Helvetica Neue", Helvetica, Arial, "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Malayalam", sans-serif;
 		font-size: 10.5px;
+		line-height: 1.5;
 		color: #1f2933;
 		margin: 0;
 	}
@@ -52,10 +53,10 @@
 					</div>
 				</td>
 				<td class="right">
-					<div class="shop">{% if doc.is_return %}CREDIT NOTE{% elif doc.customer_gstin %}TAX INVOICE{% else %}BILL{% endif %}</div>
+					<div class="shop">{% if doc.is_return %}{{ tr("CREDIT NOTE") }}{% elif doc.customer_gstin %}{{ tr("TAX INVOICE") }}{% else %}{{ tr("BILL") }}{% endif %}</div>
 					<div>{{ doc.name }}</div>
 					<div class="muted">{{ doc.posting_datetime }}</div>
-					{% if doc.return_against %}<div class="muted">Against: {{ doc.return_against }}</div>{% endif %}
+					{% if doc.return_against %}<div class="muted">{{ tr("Against") }}: {{ doc.return_against }}</div>{% endif %}
 					{% if doc.customer_name %}<div class="muted">{{ doc.customer_name }}</div>{% endif %}
 					{% if doc.customer_mobile %}<div class="muted">{{ doc.customer_mobile }}</div>{% endif %}
 					{% if doc.customer_gstin %}<div class="muted">GSTIN: {{ doc.customer_gstin }}</div>{% endif %}
@@ -67,11 +68,11 @@
 	<table class="items">
 		<thead>
 			<tr>
-				<th>Item</th>
+				<th>{{ tr("Item") }}</th>
 				{% if doc.tax_total %}<th class="num">HSN</th>{% endif %}
-				<th class="num">Qty</th>
-				<th class="num">Rate</th>
-				<th class="num">Amount</th>
+				<th class="num">{{ tr("Qty") }}</th>
+				<th class="num">{{ tr("Rate") }}</th>
+				<th class="num">{{ tr("Amount") }}</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -79,8 +80,8 @@
 			<tr>
 				<td>
 					{{ row.item_name or row.item_code }}
-					{% if row.discount_amount %}<div class="muted">Discount {{ money(row.discount_amount) }}</div>{% endif %}
-					{% if row.tax_rate %}<div class="muted">Tax {{ row.tax_rate }}%</div>{% endif %}
+					{% if row.discount_amount %}<div class="muted">{{ tr("Discount") }} {{ money(row.discount_amount) }}</div>{% endif %}
+					{% if row.tax_rate %}<div class="muted">{{ tr("Tax") }} {{ row.tax_rate }}%</div>{% endif %}
 				</td>
 				{% if doc.tax_total %}<td class="num muted">{{ row.hsn_code or "" }}</td>{% endif %}
 				<td class="num">{{ row.qty }} {{ row.uom or "" }}</td>
@@ -93,12 +94,12 @@
 
 	<table class="totals">
 		<tr>
-			<td class="label">Subtotal</td>
+			<td class="label">{{ tr("Subtotal") }}</td>
 			<td class="value">{{ money(doc.net_total) }}</td>
 		</tr>
 		{% if doc.discount_total %}
 		<tr>
-			<td class="label">Discount</td>
+			<td class="label">{{ tr("Discount") }}</td>
 			<td class="value">-{{ money(doc.discount_total) }}</td>
 		</tr>
 		{% endif %}
@@ -123,29 +124,29 @@
 		{% endif %}
 		{% elif doc.tax_total %}
 		<tr>
-			<td class="label">Tax</td>
+			<td class="label">{{ tr("Tax") }}</td>
 			<td class="value">{{ money(doc.tax_total) }}</td>
 		</tr>
 		{% endif %}
 		<tr class="grand">
-			<td class="label">Total</td>
+			<td class="label">{{ tr("Total") }}</td>
 			<td class="value">{{ money(doc.grand_total) }} {{ currency or "" }}</td>
 		</tr>
 		{% if doc.paid_amount %}
 		<tr>
-			<td class="label">Paid</td>
+			<td class="label">{{ tr("Paid") }}</td>
 			<td class="value">{{ money(doc.paid_amount) }}</td>
 		</tr>
 		{% endif %}
 		{% if doc.change_amount %}
 		<tr>
-			<td class="label">Change</td>
+			<td class="label">{{ tr("Change") }}</td>
 			<td class="value">{{ money(doc.change_amount) }}</td>
 		</tr>
 		{% endif %}
 		{% if doc.outstanding_amount %}
 		<tr>
-			<td class="label">Outstanding</td>
+			<td class="label">{{ tr("Outstanding") }}</td>
 			<td class="value">{{ money(doc.outstanding_amount) }}</td>
 		</tr>
 		{% endif %}
@@ -153,7 +154,7 @@
 
 	<div class="payments">
 		{% for row in doc.payments %}
-		<div class="muted">{{ row.mode }}: {{ money(row.amount) }}{% if row.reference_no %} ({{ row.reference_no }}){% endif %}</div>
+		<div class="muted">{{ tr(row.mode) }}: {{ money(row.amount) }}{% if row.reference_no %} ({{ row.reference_no }}){% endif %}</div>
 		{% endfor %}
 	</div>
 

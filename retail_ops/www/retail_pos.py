@@ -1,5 +1,7 @@
 import frappe
 
+from retail_ops.pos_languages import normalize_language, pos_translations
+
 no_cache = 1
 
 
@@ -10,6 +12,8 @@ def get_context(context):
 
 	context.no_cache = 1
 	context.page_title = "Retail POS"
+	context.pos_translations = pos_translations()
+	context.pos_language = normalize_language(getattr(frappe.local, "lang", "en"))
 	context.full_name = frappe.utils.get_fullname(frappe.session.user)
 	context.user = frappe.session.user
 	context.csrf_token = _csrf_token()

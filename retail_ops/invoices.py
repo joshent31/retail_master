@@ -698,6 +698,8 @@ def create_invoice(payload, sync_source="Online"):
 		}
 
 	doc = frappe.new_doc("Retail Invoice")
+	# Carry the terminal locale to the automatic receipt job without changing invoice data.
+	doc.flags.receipt_language = data.get("language")
 	doc.branch = data.get("branch")
 	doc.warehouse = data.get("warehouse")
 

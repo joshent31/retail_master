@@ -7,6 +7,89 @@
 (function (global) {
 	"use strict";
 
+	/* Each POS shell includes the shared translation catalog, so switching
+	 * languages needs neither an API nor a connection. All payment codes,
+	 * item names, IDs, and payloads retain their original values. */
+	var locales = ["en", "ta", "kn", "hi", "te", "ml"];
+	var dictionary = {};
+	try {
+		var catalogNode = document.getElementById("rp-i18n-data");
+		if (catalogNode) dictionary = JSON.parse(catalogNode.textContent);
+	} catch (error) { console.warn("Retail POS: language catalog unavailable", error); }
+	var storageKey = "retail-pos-language";
+	var language = global.RP_CONFIG && global.RP_CONFIG.language || "en";
+	try { language = global.localStorage.getItem(storageKey) || language; } catch (error) {}
+	if (locales.indexOf(language) === -1) language = "en";
+	function t(key) {
+		key = String(key == null ? "" : key);
+		var translations = dictionary[language] || {};
+		var value = Object.prototype.hasOwnProperty.call(translations, key) ? translations[key] : key;
+		var args = arguments;
+		return value.replace(/\{(\d+)\}/g, function (token, index) {
+			return args[Number(index) + 1] == null ? token : String(args[Number(index) + 1]);
+		});
+	}
+	function displayMode(mode) {
+		return String(mode || "").split(" + ").map(function (part) {
+			if (part === "points") return t("Loyalty");
+			return t(part);
+		}).join(" + ");
+	}
+
+	/* Capture only the server-rendered shell, before catalog rows are added.
+	 * Never inspect or translate user data or the values of select options. */
+	var staticLabels = [];
+	function setupLanguage() {
+		var roots = [dom["rp-app"], dom["rp-modal"], dom["rp-scanner"]];
+		var known = dictionary.ta || {};
+		roots.forEach(function (root) {
+			if (!root) return;
+			var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			var node;
+			while ((node = walker.nextNode())) {
+				var raw = node.nodeValue;
+				var key = raw.trim();
+				if (!Object.prototype.hasOwnProperty.call(known, key)) continue;
+				if (node.parentElement.closest("#rp-user, #rp-store-label, #rp-language")) continue;
+				staticLabels.push({ node: node, raw: raw, key: key });
+			}
+			Array.prototype.forEach.call(root.querySelectorAll("[placeholder], [title], [aria-label]"), function (element) {
+				["placeholder", "title", "aria-label"].forEach(function (attr) {
+					var key = element.getAttribute(attr);
+					if (key && Object.prototype.hasOwnProperty.call(known, key)) {
+						staticLabels.push({ element: element, attr: attr, key: key });
+					}
+				});
+			});
+		});
+		var select = dom["rp-language"];
+		if (select) {
+			select.value = language;
+			select.addEventListener("change", function () {
+				language = locales.indexOf(this.value) === -1 ? "en" : this.value;
+				try { global.localStorage.setItem(storageKey, language); } catch (error) {}
+				translateShell();
+				renderAll();
+				renderHistory();
+			});
+		}
+		translateShell();
+	}
+	function translateShell() {
+		staticLabels.forEach(function (entry) {
+			if (entry.node && entry.node.isConnected) {
+				entry.node.nodeValue = entry.raw.replace(entry.key, t(entry.key));
+			} else if (entry.element && entry.element.isConnected) {
+				entry.element.setAttribute(entry.attr, t(entry.key));
+			}
+		});
+		dom["rp-app"].lang = language;
+		dom["rp-modal"].lang = language;
+		dom["rp-scanner"].lang = language;
+		document.title = t("Retail POS");
+	}
+
+
 	var state = {
 		catalog: null,
 		branches: [],
@@ -137,6 +220,7 @@
 	function cacheDom() {
 		[
 			"rp-app",
+			"rp-language",
 			"rp-tabbar",
 			"rp-tab-count",
 			"rp-tab-total",
@@ -218,9 +302,9 @@
 		dom["rp-sync"].addEventListener("click", function () {
 			RetailSync.flush().then(function (outcome) {
 				if (outcome && outcome.ok) {
-					toast(outcome.empty ? "Everything is in sync" : "Queue synced", "success");
+					toast(outcome.empty ? t("Everything is in sync") : t("Queue synced"), "success");
 				} else if (outcome && outcome.offline) {
-					toast("Still offline — bills stay queued", "error");
+					toast(t("Still offline — bills stay queued"), "error");
 				} else if (outcome && outcome.error) {
 					toast(outcome.error, "error");
 				}
@@ -441,6 +525,7 @@
 
 	function boot() {
 		cacheDom();
+		setupLanguage();
 		bindEvents();
 		setTab(state.tab);
 		setupInstall();
@@ -472,7 +557,7 @@
 						})
 						.catch(function (error) {
 							console.warn("Retail POS: could not refresh catalog", error);
-							toast("Working from the offline catalog", "error");
+							toast(t("Working from the offline catalog"), "error");
 						});
 				}
 				return null;
@@ -774,14 +859,14 @@
 		dom["rp-store-label"].textContent = state.branch
 			? (state.branch.branch_name || state.branch.name) +
 			  (state.warehouse ? " · " + (state.warehouse.warehouse_name || state.warehouse.name) : "")
-			: "No branch assigned";
+			: t("No branch assigned");
 
 		var pill = dom["rp-day-pill"];
 		if (state.session) {
-			pill.textContent = "Day open" + (state.session.opened_at ? " · " + timeOf(state.session.opened_at) : "");
+			pill.textContent = t("Day open") + (state.session.opened_at ? " · " + timeOf(state.session.opened_at) : "");
 			pill.className = "rp-pill is-open";
 		} else {
-			pill.textContent = "Day closed";
+			pill.textContent = t("Day closed");
 			pill.className = "rp-pill";
 		}
 
@@ -790,19 +875,15 @@
 
 		var hint = dom["rp-day-hint"];
 		if (!state.branch) {
-			hint.textContent = "Ask an administrator to grant you access to a branch.";
+			hint.textContent = t("Ask an administrator to grant you access to a branch.");
 			hint.className = "rp-hint is-warn";
 		} else if (!state.session) {
-			hint.textContent = "Open the day to start billing.";
+			hint.textContent = t("Open the day to start billing.");
 			hint.className = "rp-hint is-warn";
 		} else {
-			var label = state.session.name || "offline session";
+			var label = state.session.name || t("offline session");
 			hint.textContent =
-				"Bills post to " +
-				label +
-				" · opening float " +
-				money(state.session.opening_float || 0) +
-				(state.session.name ? "" : " (will sync)");
+				t("Bills post to {0} · opening float {1}{2}", label, money(state.session.opening_float || 0), state.session.name ? "" : " " + t("(will sync)"));
 			hint.className = "rp-hint";
 		}
 	}
@@ -810,17 +891,17 @@
 	function timeAgo(timestamp) {
 		var seconds = Math.round((Date.now() - timestamp) / 1000);
 		if (seconds < 45) {
-			return "just now";
+			return t("just now");
 		}
 		var minutes = Math.round(seconds / 60);
 		if (minutes < 60) {
-			return minutes + "m ago";
+			return t("{0}m ago", minutes);
 		}
 		var hours = Math.round(minutes / 60);
 		if (hours < 24) {
-			return hours + "h ago";
+			return t("{0}h ago", hours);
 		}
-		return Math.round(hours / 24) + "d ago";
+		return t("{0}d ago", Math.round(hours / 24));
 	}
 
 	function renderSync(syncState) {
@@ -829,35 +910,35 @@
 		var pending = syncState.pending || 0;
 
 		if (syncState.syncing) {
-			pill.textContent = "Syncing…";
+			pill.textContent = t("Syncing…");
 			pill.className = "rp-pill";
 		} else if (!navigator.onLine || syncState.online === false) {
-			pill.textContent = "Offline";
+			pill.textContent = t("Offline");
 			pill.className = "rp-pill is-offline";
 		} else if (syncState.lastError) {
-			pill.textContent = "Sync issue";
+			pill.textContent = t("Sync issue");
 			pill.className = "rp-pill is-error";
 		} else {
-			pill.textContent = "Online";
+			pill.textContent = t("Online");
 			pill.className = "rp-pill is-open";
 		}
 
 		dom["rp-queue"].hidden = !pending;
-		dom["rp-queue"].textContent = pending + " queued";
+		dom["rp-queue"].textContent = t("{0} queued", pending);
 
 		// how much is waiting, and when it last reached the server
 		var lastSync = syncState.lastSync || 0;
-		var when = lastSync ? timeAgo(lastSync) : "not yet";
+		var when = lastSync ? timeAgo(lastSync) : t("not yet");
 		if (syncState.syncing) {
-			dom["rp-sync-time"].textContent = "Syncing…";
+			dom["rp-sync-time"].textContent = t("Syncing…");
 		} else if (pending) {
-			dom["rp-sync-time"].textContent = "Last sync " + when;
+			dom["rp-sync-time"].textContent = t("Last sync {0}", when);
 		} else {
-			dom["rp-sync-time"].textContent = "Synced " + when;
+			dom["rp-sync-time"].textContent = t("Synced {0}", when);
 		}
 		dom["rp-sync-time"].title = lastSync
-			? "Last successful sync " + new Date(lastSync).toLocaleString()
-			: "No successful sync on this device yet";
+			? t("Last successful sync {0}", new Date(lastSync).toLocaleString())
+			: t("No successful sync on this device yet");
 		dom["rp-sync-time"].className =
 			"rp-sync-time" + (pending && !syncState.syncing ? " is-pending" : "");
 		dom["rp-sync"].disabled = !!syncState.syncing;
@@ -874,7 +955,7 @@
 			var category = product.category || "Uncategorised";
 			categories.set(category, (categories.get(category) || 0) + 1);
 		});
-		var html = ['<button class="rp-chip" data-category="">All (' + state.products.length + ")</button>"];
+		var html = ['<button class="rp-chip" data-category="">' + esc(t("All")) + " (" + state.products.length + ")</button>"];
 		Array.from(categories.keys())
 			.sort()
 			.forEach(function (category) {
@@ -884,7 +965,7 @@
 						'" data-category="' +
 						esc(category) +
 						'">' +
-						esc(category) +
+						esc(category === "Uncategorised" ? t(category) : category) +
 						" (" +
 						categories.get(category) +
 						")</button>"
@@ -1011,7 +1092,7 @@
 		dom["rp-products-empty"].hidden = products.length > 0;
 		var visible = products.slice(0, 240);
 		if (dom["rp-results"]) {
-			dom["rp-results"].textContent = (visible.length < products.length ? visible.length + " of " : "") + products.length + " products";
+			dom["rp-results"].textContent = visible.length < products.length ? t("{0} of {1} products", visible.length, products.length) : t("{0} products", products.length);
 		}
 		dom["rp-products"].innerHTML = visible
 			.map(function (product) {
@@ -1034,7 +1115,7 @@
 					'<span class="rp-muted">' +
 					esc(product.item_code || "") +
 					"</span>" +
-					(offer ? '<span class="rp-offer">' + esc(offer.label) + "</span>" : "") +
+					(offer ? '<span class="rp-offer">' + esc(offer.label === "Offer" ? t("Offer") : offer.label) + "</span>" : "") +
 					(mrp > num(product.rate) ? '<span class="rp-mrp">' + esc(money(mrp)) + "</span>" : "") +
 					'<span class="rp-product-meta">' +
 					'<span class="rp-product-rate">' +
@@ -1043,7 +1124,7 @@
 					'<span class="rp-stock ' +
 					stockClass +
 					'">' +
-					esc(qty) + " in stock" +
+					esc(t("{0} in stock", qty)) +
 					"</span>" +
 					"</span>" +
 					"</button>"
@@ -1146,7 +1227,7 @@
 	function renderCart() {
 		var summary = totals();
 		if (!state.cart.length) {
-			dom["rp-cart"].innerHTML = '<div class="rp-empty">Scan a barcode or tap a product to start a bill.</div>';
+			dom["rp-cart"].innerHTML = ("<div class=\"rp-empty\">" + esc(t("Scan a barcode or tap a product to start a bill.")) + "</div>");
 		} else {
 			dom["rp-cart"].innerHTML = state.cart
 				.map(function (line, index) {
@@ -1163,12 +1244,12 @@
 						esc(line.item_name) +
 						'</div><div class="rp-line-sub">' +
 						esc(money(line.rate)) +
-						" · tax " +
+						 " · " + esc(t("Tax")) + " " +
 						esc(num(line.tax_rate)) +
 						"%" +
 						(num(line.discount)
 							? ' · <span class="rp-line-offer">' +
-							  esc(line.offer_label || "Offer") +
+							  esc(!line.offer_label || line.offer_label === "Offer" ? t("Offer") : line.offer_label) +
 							  " −" +
 							  esc(money(line.discount)) +
 							  "</span>"
@@ -1178,18 +1259,18 @@
 						esc(money((lineAmount(line) + lineTax(line)) * (summary.factor || 1))) +
 						"</div>" +
 						'<div class="rp-line-actions">' +
-						'<button class="rp-qty-btn" type="button" aria-label="Decrease quantity" data-action="dec" data-index="' +
+						("<button class=\"rp-qty-btn\" type=\"button\" aria-label=\"" + esc(t("Decrease quantity")) + "\" data-action=\"dec\" data-index=\"") +
 						index +
 						'">−</button>' +
 						'<span class="rp-qty">' +
 						esc(line.qty) +
 						"</span>" +
-						'<button class="rp-qty-btn" type="button" aria-label="Increase quantity" data-action="inc" data-index="' +
+						("<button class=\"rp-qty-btn\" type=\"button\" aria-label=\"" + esc(t("Increase quantity")) + "\" data-action=\"inc\" data-index=\"") +
 						index +
 						'">+</button>' +
 						'<button class="rp-link" data-action="remove" data-index="' +
 						index +
-						'">Remove</button>' +
+						("\">" + esc(t("Remove")) + "</button>") +
 						"</div>" +
 						'<div class="rp-line-sub">' +
 						rateCell +
@@ -1210,11 +1291,12 @@
 		if (dom["rp-total-offer"]) {
 			dom["rp-total-offer"].hidden = !summary.billDiscount;
 			if (summary.billDiscount) {
-				dom["rp-total-offer"].firstChild.textContent = summary.billOffer || "Bill offer";
+				dom["rp-total-offer"].firstChild.textContent = (!summary.billOffer || summary.billOffer === "Bill offer" ? t("Bill offer") : summary.billOffer);
 				dom["rp-total-offer"].lastChild.textContent = "−" + money(summary.billDiscount);
 			}
-		}			renderLoyalty(summary);
-			renderDue();
+		}
+		renderLoyalty(summary);
+		renderDue();
 
 		if (!state.tenderedTouched) {
 			dom["rp-tendered"].value = summary.due ? summary.due.toFixed(2) : "";
@@ -1237,7 +1319,7 @@
 		points.hidden = !(settings.enabled && (hasCustomer || num(state.customer.points)));
 		if (!points.hidden) {
 			points.textContent =
-				(state.customer.name || "Customer") + " · " + num(state.customer.points) + " loyalty points";
+				(state.customer.name || t("Customer")) + " · " + t("{0} loyalty points", num(state.customer.points));
 		}
 
 		var usable = settings.enabled && hasCustomer && num(state.customer.points) > 0 && summary.grand > 0;
@@ -1259,7 +1341,7 @@
 		}
 		var hint = document.getElementById("rp-loyalty-hint");
 		if (hint) {
-			hint.textContent = "(up to " + maxPoints + ", 1 = " + money(settings.value) + ")";
+			hint.textContent = t("(up to {0}, 1 = {1})", maxPoints, money(settings.value));
 		}
 	}
 
@@ -1273,17 +1355,17 @@
 		var show = due > 0.005 && state.online;
 		button.hidden = !show;
 		if (show) {
-			button.textContent = "Due " + money(due) + " \u00b7 Collect";
+			button.textContent = t("Due {0} · Collect", money(due));
 		}
 	}
 
 	function openCollectDue() {
 		if (!state.branch) {
-			toast("Select a branch first", "error");
+			toast(t("Select a branch first"), "error");
 			return;
 		}
 		if (!navigator.onLine) {
-			toast("Collecting a due needs a connection", "error");
+			toast(t("Collecting a due needs a connection"), "error");
 			return;
 		}
 		var customer = state.customer.id;
@@ -1298,20 +1380,20 @@
 				if (total <= 0.005) {
 					state.customer.due = 0;
 					renderCart();
-					toast("Nothing left to collect");
+					toast(t("Nothing left to collect"));
 					return;
 				}
 				state.customer.due = total;
 				renderCart();
 				formModal({
-					title: "Collect due \u00b7 " + money(total),
+					title: t("Collect due") + " · " + money(total),
 					html:
 						modalFields([
-							{ name: "amount", label: "Amount received", type: "number", value: total.toFixed(2) },
-							{ name: "mode", label: "Received by (Cash / Card / UPI / Bank)", value: "Cash" },
-							{ name: "reference_no", label: "Reference no (optional)", value: "" },
+							{ name: "amount", label: t("Amount received"), type: "number", value: total.toFixed(2) },
+							{ name: "mode", label: t("Received by (Cash / Card / UPI / Bank)"), value: "Cash" },
+							{ name: "reference_no", label: t("Reference no (optional)"), value: "" },
 						]),
-					okText: "Collect",
+					okText: t("Collect"),
 					fields: [{ name: "amount" }, { name: "mode" }, { name: "reference_no" }],
 				}).then(function (values) {
 					if (!values) {
@@ -1321,13 +1403,13 @@
 				});
 			})
 			.catch(function (error) {
-				toast((error && error.message) || "Could not read the dues", "error");
+				toast((error && error.message) || t("Could not read the dues"), "error");
 			});
 	}
 
 	function collectDue(customer, amount, mode, referenceNo) {
 		if (!(amount > 0)) {
-			toast("Enter the amount received", "error");
+			toast(t("Enter the amount received"), "error");
 			return;
 		}
 		RetailSync.api("customers.collect_due", {
@@ -1342,12 +1424,12 @@
 				state.customer.due = num(result && result.due);
 				renderCart();
 				toast(
-					"Collected " + money(result.amount) + " against " + (result.bills || []).length + " bill(s)",
+					t("Collected {0} against {1} bill(s)", money(result.amount), (result.bills || []).length),
 					"success"
 				);
 			})
 			.catch(function (error) {
-				toast((error && error.message) || "Could not collect that due", "error");
+				toast((error && error.message) || t("Could not collect that due"), "error");
 			});
 	}
 
@@ -1379,7 +1461,7 @@
 					state.customer.gstin = customer.gstin;
 					dom["rp-customer-gstin"].value = customer.gstin;
 				}
-				toast(customer.customer_name + " · " + num(customer.loyalty_points) + " points");
+				toast(customer.customer_name + " · " + t("{0} points", num(customer.loyalty_points)));
 				saveCart();
 				renderCart();
 			})
@@ -1403,7 +1485,7 @@
 			dom["rp-search"].value = "";
 			state.query = "";
 			renderProducts();
-			toast(exact.product_name + " added");
+			toast(t("{0} added", exact.product_name));
 			return;
 		}
 		var matches = filteredProducts();
@@ -1414,12 +1496,12 @@
 			renderProducts();
 			return;
 		}
-		toast("No exact barcode match", "error");
+		toast(t("No exact barcode match"), "error");
 	}
 
 	function addToCart(product, qty) {
 		if (!state.session) {
-			toast("Open the day before billing", "error");
+			toast(t("Open the day before billing"), "error");
 			return;
 		}
 		var quantity = num(qty) || 1;
@@ -1470,38 +1552,38 @@
 	/* ------------------------------------------------------------------ returns */
 	function openReturn() {
 		if (state.can.create_return === false) {
-			toast("You are not allowed to take returns", "error");
+			toast(t("You are not allowed to take returns"), "error");
 			return;
 		}
 		if (!navigator.onLine) {
-			toast("Returns need a connection to look up the bill", "error");
+			toast(t("Returns need a connection to look up the bill"), "error");
 			return;
 		}
 		openModal({
-			title: "Return a bill",
+			title: t("Return a bill"),
 			html:
-				'<label class="rp-field"><span>Bill number or customer mobile</span>' +
+				("<label class=\"rp-field\"><span>" + esc(t("Bill number or customer mobile")) + "</span>") +
 				'<input id="rp-return-query" type="search" autocomplete="off" placeholder="RI-2026-00042 or 9876543210"></label>' +
-				'<p class="rp-muted">A mobile number lists that customer\u2019s recent bills, so the paper slip is not needed.</p>',
-			okText: "Find bill",
-			cancelText: "Cancel",
+				("<p class=\"rp-muted\">" + esc(t("A mobile number lists that customer’s recent bills, so the paper slip is not needed.")) + "</p>"),
+			okText: t("Find bill"),
+			cancelText: t("Cancel"),
 		});
 		dom["rp-modal-ok"].onclick = function () {
 			var input = document.getElementById("rp-return-query");
 			var query = input ? input.value.trim() : "";
 			if (!query) {
-				toast("Type a bill number or mobile", "error");
+				toast(t("Type a bill number or mobile"), "error");
 				return;
 			}
 			dom["rp-modal-ok"].disabled = true;
-			dom["rp-modal-ok"].textContent = "Looking…";
+			dom["rp-modal-ok"].textContent = t("Looking…");
 			RetailSync.api("returns.find_bills", { query: query })
 				.then(function (outcome) {
 					dom["rp-modal-ok"].disabled = false;
-					dom["rp-modal-ok"].textContent = "Find bill";
+					dom["rp-modal-ok"].textContent = t("Find bill");
 					var bills = (outcome && outcome.bills) || [];
 					if (!bills.length) {
-						toast("No bill matches " + query, "error");
+						toast(t("No bill matches {0}", query), "error");
 						return;
 					}
 					if (bills.length === 1) {
@@ -1512,8 +1594,8 @@
 				})
 				.catch(function (error) {
 					dom["rp-modal-ok"].disabled = false;
-					dom["rp-modal-ok"].textContent = "Find bill";
-					toast((error && error.message) || "Could not look up that bill", "error");
+					dom["rp-modal-ok"].textContent = t("Find bill");
+					toast((error && error.message) || t("Could not look up that bill"), "error");
 				});
 		};
 		global.setTimeout(function () {
@@ -1525,10 +1607,10 @@
 	}
 
 	function renderBillPicker(bills, query) {
-		dom["rp-modal-title"].textContent = "Pick the bill";
+		dom["rp-modal-title"].textContent = t("Pick the bill");
 		dom["rp-modal-body"].innerHTML =
 			'<p class="rp-muted">' +
-			esc(bills.length + " bills match \u201c" + query + "\u201d") +
+			esc(t("{0} bills match “{1}”", bills.length, query)) +
 			"</p>" +
 			'<div class="rp-return-list">' +
 			bills
@@ -1547,7 +1629,7 @@
 						" · " +
 						esc(money(bill.grand_total)) +
 						(bill.customer_mobile ? " · " + esc(bill.customer_mobile) : "") +
-						(bill.can_return ? "" : " · fully returned") +
+						(bill.can_return ? "" : " · " + esc(t("Fully returned"))) +
 						"</span></button>"
 					);
 				})
@@ -1556,7 +1638,7 @@
 
 		dom["rp-modal-ok"].hidden = true;
 		dom["rp-modal-ok"].disabled = false;
-		dom["rp-modal-ok"].textContent = "Find bill";
+		dom["rp-modal-ok"].textContent = t("Find bill");
 		Array.prototype.forEach.call(document.querySelectorAll("[data-bill-index]"), function (button) {
 			button.addEventListener("click", function () {
 				var bill = bills[parseInt(button.getAttribute("data-bill-index"), 10)];
@@ -1572,7 +1654,7 @@
 	function loadReturnable(invoice) {
 		dom["rp-modal-ok"].hidden = false;
 		dom["rp-modal-ok"].disabled = true;
-		dom["rp-modal-ok"].textContent = "Loading…";
+		dom["rp-modal-ok"].textContent = t("Loading…");
 		RetailSync.api("returns.get_returnable", { invoice: invoice })
 			.then(function (detail) {
 				dom["rp-modal-ok"].disabled = false;
@@ -1580,8 +1662,8 @@
 			})
 			.catch(function (error) {
 				dom["rp-modal-ok"].disabled = false;
-				dom["rp-modal-ok"].textContent = "Find bill";
-				toast((error && error.message) || "Could not open that bill", "error");
+				dom["rp-modal-ok"].textContent = t("Find bill");
+				toast((error && error.message) || t("Could not open that bill"), "error");
 			});
 	}
 
@@ -1598,9 +1680,9 @@
 					"</div>" +
 					'<div class="rp-return-meta">' +
 					esc(money(item.rate)) +
-					" · sold " +
+					 " · " + esc(t("Sold")) + " " +
 					esc(item.qty) +
-					(available ? " · can return " + esc(available) : " · fully returned") +
+					(available ?  " · " + esc(t("Can return")) + " " + esc(available) : " · " + esc(t("Fully returned"))) +
 					"</div>" +
 					(available
 						? '<input class="rp-line-rate" type="number" min="0" max="' +
@@ -1614,26 +1696,26 @@
 			})
 			.join("");
 
-		dom["rp-modal-title"].textContent = "Return " + detail.invoice;
+		dom["rp-modal-title"].textContent = t("Return") + " " + detail.invoice;
 		dom["rp-modal-body"].innerHTML =
 			'<p class="rp-muted">' +
-			esc(detail.customer_name || "Walk-in customer") +
-			" · bill " +
+			esc(detail.customer_name || t("Walk-in customer")) +
+			 " · " + esc(t("Bill")) + " " +
 			esc(money(detail.grand_total)) +
 			"</p>" +
 			'<div class="rp-return-list">' +
 			rows +
 			"</div>" +
-			'<label class="rp-field"><span>Refund by</span><select id="rp-return-mode">' +
-			'<option value="Cash">Cash refund</option>' +
-			'<option value="Card">Card refund</option>' +
-			'<option value="UPI">UPI refund</option>' +
-			'<option value="Credit">Store credit (no money out)</option>' +
+			("<label class=\"rp-field\"><span>" + esc(t("Refund by")) + "</span><select id=\"rp-return-mode\">") +
+			("<option value=\"Cash\">" + esc(t("Cash refund")) + "</option>") +
+			("<option value=\"Card\">" + esc(t("Card refund")) + "</option>") +
+			("<option value=\"UPI\">" + esc(t("UPI refund")) + "</option>") +
+			("<option value=\"Credit\">" + esc(t("Store credit (no money out)")) + "</option>") +
 			"</select></label>" +
-			'<label class="rp-field"><span>Reason (optional)</span><input id="rp-return-reason" type="text" maxlength="140"></label>';
+			("<label class=\"rp-field\"><span>" + esc(t("Reason (optional)")) + "</span><input id=\"rp-return-reason\" type=\"text\" maxlength=\"140\"></label>");
 
 		dom["rp-modal-ok"].disabled = false;
-		dom["rp-modal-ok"].textContent = "Refund";
+		dom["rp-modal-ok"].textContent = t("Refund");
 		dom["rp-modal-ok"].onclick = function () {
 			var lines = [];
 			Array.prototype.forEach.call(document.querySelectorAll("[data-return-index]"), function (input) {
@@ -1645,7 +1727,7 @@
 				lines.push({ product: item.product, qty: qty, rate: num(item.rate), item: item });
 			});
 			if (!lines.length) {
-				toast("Enter how many of each item come back", "error");
+				toast(t("Enter how many of each item come back"), "error");
 				return;
 			}
 			var modeInput = document.getElementById("rp-return-mode");
@@ -1656,7 +1738,7 @@
 
 	function submitReturn(detail, lines, mode, reason) {
 		dom["rp-modal-ok"].disabled = true;
-		dom["rp-modal-ok"].textContent = "Refunding…";
+		dom["rp-modal-ok"].textContent = t("Refunding…");
 		RetailSync.api("returns.create_return", {
 			invoice: detail.invoice,
 			items: JSON.stringify(
@@ -1666,16 +1748,17 @@
 			),
 			refund_mode: mode,
 			reason: reason,
+			language: language,
 		})
 			.then(function (result) {
 				dom["rp-modal-ok"].disabled = false;
-				dom["rp-modal-ok"].textContent = "Refund";
+				dom["rp-modal-ok"].textContent = t("Refund");
 				closeModal();
 				if (!result || result.status === "failed") {
-					toast((result && result.error) || "Could not record the return", "error");
+					toast((result && result.error) || t("Could not record the return"), "error");
 					return;
 				}
-				toast("Credit note " + (result.invoice || "") + " recorded", "success");
+				toast(t("Credit note {0} recorded", result.invoice || ""), "success");
 				state.history.loaded = false;
 				if (state.tab === "history") {
 					loadHistory();
@@ -1684,8 +1767,8 @@
 			})
 			.catch(function (error) {
 				dom["rp-modal-ok"].disabled = false;
-				dom["rp-modal-ok"].textContent = "Refund";
-				toast((error && error.message) || "Could not record the return", "error");
+				dom["rp-modal-ok"].textContent = t("Refund");
+				toast((error && error.message) || t("Could not record the return"), "error");
 			});
 	}
 
@@ -1791,12 +1874,12 @@
 			return;
 		}
 		if (history.error) {
-			list.innerHTML = '<div class="rp-empty">' + esc(history.error) + "</div>";
+			list.innerHTML = '<div class="rp-empty">' + esc(t(history.error)) + "</div>";
 			dom["rp-history-empty"].hidden = true;
 			return;
 		}
 		if (history.loading && !history.bills.length) {
-			list.innerHTML = '<div class="rp-empty">Loading bills…</div>';
+			list.innerHTML = ("<div class=\"rp-empty\">" + esc(t("Loading bills…")) + "</div>");
 			dom["rp-history-empty"].hidden = true;
 			return;
 		}
@@ -1811,26 +1894,26 @@
 
 	function renderBillCard(bill) {
 		var isReturn = !!bill.is_return;
-		var customer = bill.customer_name || "Walk-in customer";
+		var customer = bill.customer_name || t("Walk-in customer");
 		var meta = [
 			bill.name,
 			billWhen(bill.posting_datetime),
-			bill.payment_mode || "",
-			((bill.items || []).length + (bill.items && bill.items.length === 1 ? " item" : " items")),
+			displayMode(bill.payment_mode || ""),
+			((bill.items || []).length + " " + t(bill.items && bill.items.length === 1 ? "item" : "items")),
 		]
 			.filter(Boolean)
 			.join(" · ");
 		var badges = "";
 		if (isReturn) {
 			badges +=
-				' <span class="rp-badge is-return">Return' +
+				(" <span class=\"rp-badge is-return\">" + esc(t("Return"))) +
 				(bill.return_against ? " · " + esc(bill.return_against) : "") +
 				"</span>";
 		} else if (bill.partly_returned) {
-			badges += ' <span class="rp-badge is-part">Partly returned</span>';
+			badges += (" <span class=\"rp-badge is-part\">" + esc(t("Partly returned")) + "</span>");
 		}
 		if (bill.reminded) {
-			badges += ' <span class="rp-badge is-part">Reminder sent</span>';
+			badges += (" <span class=\"rp-badge is-part\">" + esc(t("Reminder sent")) + "</span>");
 		}
 		var items = (bill.items || [])
 			.map(function (item) {
@@ -1856,10 +1939,10 @@
 				  esc(bill.name) +
 				  '"' +
 				  (canReorder ? "" : " disabled") +
-				  ">Reorder</button>") +
+				  (">" + esc(t("Reorder")) + "</button>")) +
 			'<button class="rp-btn" type="button" data-history-action="reprint" data-invoice="' +
 			esc(bill.name) +
-			'">Reprint</button>' +
+			("\">" + esc(t("Reprint")) + "</button>") +
 			(isReturn
 				? ""
 				: '<button class="rp-btn" type="button" data-history-action="return" data-invoice="' +
@@ -1867,7 +1950,7 @@
 				  '"' +
 				  (canReturn ? "" : " disabled") +
 				  ">" +
-				  (bill.can_return ? "Return" : "Fully returned") +
+				  (bill.can_return ? t("Return") : t("Fully returned")) +
 				  "</button>") +
 			"</div>";
 		return (
@@ -1892,18 +1975,18 @@
 
 	function openReturnForBill(invoice) {
 		if (state.can.create_return === false) {
-			toast("You are not allowed to take returns", "error");
+			toast(t("You are not allowed to take returns"), "error");
 			return;
 		}
 		if (!navigator.onLine) {
-			toast("Returns need a connection to look up the bill", "error");
+			toast(t("Returns need a connection to look up the bill"), "error");
 			return;
 		}
 		openModal({
-			title: "Return " + invoice,
-			html: '<p class="rp-muted">Loading bill…</p>',
+			title: t("Return") + " " + invoice,
+			html: ("<p class=\"rp-muted\">" + esc(t("Loading bill…")) + "</p>"),
 			hideOk: true,
-			cancelText: "Cancel",
+			cancelText: t("Cancel"),
 		});
 		loadReturnable(invoice);
 	}
@@ -1949,61 +2032,61 @@
 
 	function reprintBill(invoice, button) {
 		if (!navigator.onLine) {
-			toast("Reprint needs a connection to load the bill", "error");
+			toast(t("Reprint needs a connection to load the bill"), "error");
 			return;
 		}
 		var label = button.textContent;
 		button.disabled = true;
-		button.textContent = "Loading…";
+		button.textContent = t("Loading…");
 		RetailSync.api("history.get_bill", { invoice: invoice })
 			.then(function (detail) {
 				button.disabled = false;
 				button.textContent = label;
 				if (!detail || !detail.invoice) {
-					toast("Could not load that bill", "error");
+					toast(t("Could not load that bill"), "error");
 					return;
 				}
 				showReceipt(receiptFromBill(detail), { status: "created", invoice: detail.invoice }, {
-					title: (detail.is_return ? "Credit note " : "Bill ") + detail.invoice,
-					cancelText: "Close",
+					title: t(detail.is_return ? "Credit note" : "Bill") + " " + detail.invoice,
+					cancelText: t("Close"),
 				});
 			})
 			.catch(function (error) {
 				button.disabled = false;
 				button.textContent = label;
-				toast((error && error.message) || "Could not load that bill", "error");
+				toast((error && error.message) || t("Could not load that bill"), "error");
 			});
 	}
 
 	function reorderBill(invoice, button) {
 		if (!state.session) {
-			toast("Open the day before billing", "error");
+			toast(t("Open the day before billing"), "error");
 			return;
 		}
 		if (!navigator.onLine) {
-			toast("Reorder needs a connection to load the bill", "error");
+			toast(t("Reorder needs a connection to load the bill"), "error");
 			return;
 		}
 		var label = button.textContent;
 		button.disabled = true;
-		button.textContent = "Loading…";
+		button.textContent = t("Loading…");
 		RetailSync.api("history.get_bill", { invoice: invoice })
 			.then(function (detail) {
 				button.disabled = false;
 				button.textContent = label;
 				if (!detail || !detail.invoice) {
-					toast("Could not load that bill", "error");
+					toast(t("Could not load that bill"), "error");
 					return;
 				}
 				if (detail.is_return) {
-					toast("Reorder is only for sales bills", "error");
+					toast(t("Reorder is only for sales bills"), "error");
 					return;
 				}
 				if (state.cart.length) {
 					openModal({
-						title: "Reorder " + detail.invoice,
-						html: '<p class="rp-muted">Replace the current bill with the items from this bill?</p>',
-						okText: "Replace",
+						title: t("Reorder") + " " + detail.invoice,
+						html: ("<p class=\"rp-muted\">" + esc(t("Replace the current bill with the items from this bill?")) + "</p>"),
+						okText: t("Replace"),
 						onConfirm: function () {
 							fillReorder(detail);
 						},
@@ -2015,13 +2098,13 @@
 			.catch(function (error) {
 				button.disabled = false;
 				button.textContent = label;
-				toast((error && error.message) || "Could not load that bill", "error");
+				toast((error && error.message) || t("Could not load that bill"), "error");
 			});
 	}
 
 	function fillReorder(detail) {
 		if (!state.session) {
-			toast("Open the day before billing", "error");
+			toast(t("Open the day before billing"), "error");
 			return;
 		}
 		var lines = [];
@@ -2044,7 +2127,7 @@
 			});
 		});
 		if (!lines.length) {
-			toast("None of those products are in the catalog", "error");
+			toast(t("None of those products are in the catalog"), "error");
 			return;
 		}
 		state.cart = lines;
@@ -2068,9 +2151,9 @@
 		if (state.customer.mobile) {
 			lookupCustomer(state.customer.mobile);
 		}
-		toast("Reordered " + lines.length + " item" + (lines.length === 1 ? "" : "s") + " from " + detail.invoice, "success");
+		toast(t("Reordered {0} item(s) from {1}", lines.length, detail.invoice), "success");
 		if (missing.length) {
-			toast("Not in catalog: " + missing.join(", "), "error");
+			toast(t("Not in catalog: {0}", missing.join(", ")), "error");
 		}
 	}
 
@@ -2094,7 +2177,7 @@
 		global.addEventListener("appinstalled", function () {
 			installPrompt = null;
 			dom["rp-install"].hidden = true;
-			toast("Retail POS added to your home screen", "success");
+			toast(t("Retail POS added to your home screen"), "success");
 		});
 
 		if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
@@ -2107,14 +2190,14 @@
 		if (!installPrompt) {
 			var ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
 			openModal({
-				title: "Add Retail POS to your home screen",
+				title: t("Add Retail POS to your home screen"),
 				html:
 					"<p>" +
 					(ios
-						? "Tap <strong>Share</strong> in Safari, then <strong>Add to Home Screen</strong>."
-						: "Open the browser menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.") +
-					"</p><p>It then opens full screen, like an app, and still works offline.</p>",
-				okText: "Got it",
+						? esc(t("Tap Share in Safari, then Add to Home Screen."))
+						: esc(t("Open the browser menu and choose Install app or Add to Home screen."))) +
+					("</p><p>" + esc(t("It then opens full screen, like an app, and still works offline.")) + "</p>"),
+				okText: t("Got it"),
 				hideCancel: true,
 			});
 			return;
@@ -2126,7 +2209,7 @@
 			.then(function (choice) {
 				if (choice && choice.outcome === "accepted") {
 					dom["rp-install"].hidden = true;
-					toast("Installing Retail POS…", "success");
+					toast(t("Installing Retail POS…"), "success");
 				}
 			})
 			.catch(function () {});
@@ -2143,16 +2226,16 @@
 			return;
 		}
 		if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-			toast("The camera needs a secure (https) connection", "error");
+			toast(t("The camera needs a secure (https) connection"), "error");
 			return;
 		}
 		if (!("BarcodeDetector" in global)) {
-			toast("This browser cannot scan barcodes — type the code in the search box", "error");
+			toast(t("This browser cannot scan barcodes — type the code in the search box"), "error");
 			return;
 		}
 
 		dom["rp-scanner"].hidden = false;
-		dom["rp-scanner-hint"].textContent = "Starting the camera…";
+		dom["rp-scanner-hint"].textContent = t("Starting the camera…");
 		navigator.mediaDevices
 			.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
 			.then(function (stream) {
@@ -2160,7 +2243,7 @@
 				var video = dom["rp-scanner-video"];
 				video.srcObject = stream;
 				video.play().catch(function () {});
-				dom["rp-scanner-hint"].textContent = "Point the camera at the barcode";
+				dom["rp-scanner-hint"].textContent = t("Point the camera at the barcode");
 				return scanDetectorFor();
 			})
 			.then(function (detector) {
@@ -2243,15 +2326,15 @@
 	function cameraError(error) {
 		var name = (error && error.name) || "";
 		if (name === "NotAllowedError" || name === "SecurityError") {
-			return "Camera permission was denied";
+			return t("Camera permission was denied");
 		}
 		if (name === "NotFoundError" || name === "OverconstrainedError") {
-			return "No camera found on this device";
+			return t("No camera found on this device");
 		}
 		if (name === "NotReadableError") {
-			return "The camera is in use by another app";
+			return t("The camera is in use by another app");
 		}
-		return "Could not start the camera";
+		return t("Could not start the camera");
 	}
 
 	/* ------------------------------------------------------------------ modals */
@@ -2260,9 +2343,9 @@
 	function openModal(options) {
 		dom["rp-modal-title"].textContent = options.title || "";
 		dom["rp-modal-body"].innerHTML = options.html || "";
-		dom["rp-modal-ok"].textContent = options.okText || "Confirm";
+		dom["rp-modal-ok"].textContent = options.okText || t("Confirm");
 		dom["rp-modal-ok"].hidden = options.hideOk === true;
-		dom["rp-modal-cancel"].textContent = options.cancelText || "Cancel";
+		dom["rp-modal-cancel"].textContent = options.cancelText || t("Cancel");
 		dom["rp-modal-cancel"].hidden = options.hideCancel === true;
 		dom["rp-modal"].hidden = false;
 
@@ -2332,7 +2415,7 @@
 				return (
 					'<label class="rp-field" style="margin-bottom:10px">' +
 					"<span>" +
-					esc(field.label) +
+					esc(t(field.label)) +
 					"</span>" +
 					input +
 					"</label>"
@@ -2344,13 +2427,13 @@
 	/* ------------------------------------------------------------------- day */
 	function openDay() {
 		if (!state.branch || !state.warehouse) {
-			toast("Select a branch and warehouse first", "error");
+			toast(t("Select a branch and warehouse first"), "error");
 			return;
 		}
 		formModal({
-			title: "Open day",
-			html: modalFields([{ name: "opening_float", label: "Opening cash float", type: "number", value: "0" }]),
-			okText: "Open day",
+			title: t("Open day"),
+			html: modalFields([{ name: "opening_float", label: t("Opening cash float"), type: "number", value: "0" }]),
+			okText: t("Open day"),
 			fields: [{ name: "opening_float" }],
 		}).then(function (values) {
 			if (!values) {
@@ -2384,7 +2467,7 @@
 		persistSession();
 		renderHeader();
 		setTab("products");
-		dom["rp-day-hint"].textContent = "Opening day…";
+		dom["rp-day-hint"].textContent = t("Opening day…");
 
 		RetailDB.enqueue({
 			id: offlineUuid,
@@ -2399,7 +2482,7 @@
 				opened_at: localSession.opened_at,
 			},
 		}).then(function () {
-			toast("Day opened", "success");
+			toast(t("Day opened"), "success");
 			return RetailSync.flush();
 		});
 	}
@@ -2412,35 +2495,35 @@
 		var summary = totals();
 		var html =
 			'<div class="rp-summary">' +
-			'<span>Session</span><span class="rp-strong">' +
-			esc(session.name || "offline session") +
+			("<span>" + esc(t("Session")) + "</span><span class=\"rp-strong\">") +
+			esc(session.name || t("offline session")) +
 			"</span>" +
-			'<span>Opening float</span><span>' +
+			("<span>" + esc(t("Opening float")) + "</span><span>") +
 			esc(money(session.opening_float || 0)) +
 			"</span>" +
-			'<span>Bills synced</span><span>' +
+			("<span>" + esc(t("Bills synced")) + "</span><span>") +
 			esc(session.invoice_count || 0) +
 			"</span>" +
-			'<span>Sales (synced)</span><span>' +
+			("<span>" + esc(t("Sales (synced)")) + "</span><span>") +
 			esc(money(session.sales_total || 0)) +
 			"</span>" +
-			'<span>Cash sales</span><span>' +
+			("<span>" + esc(t("Cash sales")) + "</span><span>") +
 			esc(money(session.cash_sales || 0)) +
 			"</span>" +
-			'<span>Expected cash</span><span class="rp-strong">' +
+			("<span>" + esc(t("Expected cash")) + "</span><span class=\"rp-strong\">") +
 			esc(money(session.expected_cash || session.opening_float || 0)) +
 			"</span>" +
 			"</div>" +
-			'<p class="rp-muted">Bills still queued on this device are synced before the close is pushed.</p>' +
+			("<p class=\"rp-muted\">" + esc(t("Bills still queued on this device are synced before the close is pushed.")) + "</p>") +
 			modalFields([
-				{ name: "closing_cash", label: "Cash counted in drawer", type: "number", value: "" },
-				{ name: "notes", label: "Notes (optional)", type: "textarea", value: "" },
+				{ name: "closing_cash", label: t("Cash counted in drawer"), type: "number", value: "" },
+				{ name: "notes", label: t("Notes (optional)"), type: "textarea", value: "" },
 			]);
 
 		formModal({
-			title: "Close day",
+			title: t("Close day"),
 			html: html,
-			okText: "Close day",
+			okText: t("Close day"),
 			fields: [{ name: "closing_cash" }, { name: "notes" }],
 		}).then(function (values) {
 			if (!values) {
@@ -2470,7 +2553,7 @@
 				clearStoredSession();
 				renderHeader();
 				renderCart();
-				toast("Day closed" + (navigator.onLine ? "" : " (will sync)"), "success");
+				toast(t("Day closed") + (navigator.onLine ? "" : " " + t("(will sync)")), "success");
 				return RetailSync.flush();
 			})
 			.then(function (outcome) {
@@ -2492,55 +2575,55 @@
 		var variance = snapshot ? snapshot.variance : expected == null ? null : round(closingCash - expected);
 		var html =
 			'<div class="rp-summary">' +
-			'<span>Sales</span><span class="rp-strong">' +
+			("<span>" + esc(t("Sales")) + "</span><span class=\"rp-strong\">") +
 			esc(money(sales)) +
 			"</span>" +
-			'<span>Cash sales</span><span>' +
+			("<span>" + esc(t("Cash sales")) + "</span><span>") +
 			esc(money(snapshot ? snapshot.cash_sales : 0)) +
 			"</span>" +
-			'<span>Card / UPI</span><span>' +
+			("<span>" + esc(t("Card / UPI")) + "</span><span>") +
 			esc(money(snapshot ? (snapshot.card_sales || 0) + (snapshot.upi_sales || 0) : 0)) +
 			"</span>" +
-			'<span>Credit</span><span>' +
+			("<span>" + esc(t("Credit")) + "</span><span>") +
 			esc(money(snapshot ? snapshot.credit_sales : 0)) +
 			"</span>" +
-			'<span>Closing cash</span><span>' +
+			("<span>" + esc(t("Closing cash")) + "</span><span>") +
 			esc(money(closingCash)) +
 			"</span>" +
-			'<span>Variance</span><span class="rp-strong">' +
+			("<span>" + esc(t("Variance")) + "</span><span class=\"rp-strong\">") +
 			esc(variance == null ? "—" : money(variance)) +
 			"</span>" +
 			"</div>" +
 			'<p class="rp-muted">' +
 			(snapshot
-				? "Saved on the server as " + esc(snapshot.name) + "."
-				: "The close is queued and will be pushed with the next sync.") +
+				? esc(t("Saved on the server as {0}.", snapshot.name))
+				: t("The close is queued and will be pushed with the next sync.")) +
 			"</p>";
-		openModal({ title: "Day closed", html: html, hideOk: true, cancelText: "Done" });
+		openModal({ title: t("Day closed"), html: html, hideOk: true, cancelText: t("Done") });
 	}
 
 	/* --------------------------------------------------------------- checkout */
 	function checkout() {
 		if (!state.session) {
-			toast("Open the day before billing", "error");
+			toast(t("Open the day before billing"), "error");
 			return;
 		}
 		if (!state.cart.length) {
 			return;
 		}
 		if (state.can.create_invoice === false) {
-			toast("You are not allowed to create bills", "error");
+			toast(t("You are not allowed to create bills"), "error");
 			return;
 		}
 
 		if (state.customer.gstin && !validGstin(state.customer.gstin)) {
-			toast("That GSTIN is not valid — 15 characters, e.g. 29ABCDE1234F1Z5", "error");
+			toast(t("That GSTIN is not valid — 15 characters, e.g. 29ABCDE1234F1Z5"), "error");
 			return;
 		}
 
 		var summary = totals();
 		if (summary.grand <= 0) {
-			toast("Bill total must be greater than zero", "error");
+			toast(t("Bill total must be greater than zero"), "error");
 			return;
 		}
 
@@ -2563,6 +2646,7 @@
 		var offlineUuid = RetailDB.uuid();
 		var payload = {
 			offline_uuid: offlineUuid,
+			language: language,
 			branch: state.branch.name,
 			warehouse: state.warehouse.name,
 			day_session: state.session.name || state.session.offline_uuid,
@@ -2642,7 +2726,7 @@
 				return RetailDB.enqueue({ id: offlineUuid, type: "invoice", payload: payload });
 			})
 			.then(function () {
-				toast(navigator.onLine ? "Bill saved, syncing…" : "Bill stored offline", "success");
+				toast(navigator.onLine ? t("Bill saved, syncing…") : t("Bill stored offline"), "success");
 				return RetailSync.flush();
 			})
 			.then(function (outcome) {
@@ -2683,13 +2767,13 @@
 	function showReceipt(receipt, result, options) {
 		options = options || {};
 		var status = result ? result.status : "queued";
-		var badge = 'class="rp-badge is-pending">Pending sync';
+		var badge = ("class=\"rp-badge is-pending\">" + esc(t("Pending sync")));
 		if (status === "created") {
-			badge = 'class="rp-badge is-synced">Synced' + (result.invoice ? " · " + esc(result.invoice) : "") + "";
+			badge = ("class=\"rp-badge is-synced\">" + esc(t("Synced"))) + (result.invoice ? " · " + esc(result.invoice) : "") + "";
 		} else if (status === "duplicate") {
-			badge = 'class="rp-badge is-synced">Already synced' + (result.invoice ? " · " + esc(result.invoice) : "");
+			badge = ("class=\"rp-badge is-synced\">" + esc(t("Already synced"))) + (result.invoice ? " · " + esc(result.invoice) : "");
 		} else if (status === "error") {
-			badge = 'class="rp-badge is-error">Sync failed';
+			badge = ("class=\"rp-badge is-error\">" + esc(t("Sync failed")));
 		}
 
 		var canWhatsapp = !!(
@@ -2706,22 +2790,22 @@
 			"</div>" +
 			(status === "error" ? '<p class="rp-muted">' + esc(result.error || "") + "</p>" : "") +
 			'<div class="rp-modal-actions" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px">' +
-			'<button class="rp-btn" id="rp-receipt-share">Share image</button>' +
-			'<button class="rp-btn" id="rp-receipt-print">Print</button>' +
-			(canWhatsapp ? '<button class="rp-btn" id="rp-receipt-whatsapp">WhatsApp bill</button>' : "") +
+			("<button class=\"rp-btn\" id=\"rp-receipt-share\">" + esc(t("Share image")) + "</button>") +
+			("<button class=\"rp-btn\" id=\"rp-receipt-print\">" + esc(t("Print")) + "</button>") +
+			(canWhatsapp ? ("<button class=\"rp-btn\" id=\"rp-receipt-whatsapp\">" + esc(t("WhatsApp bill")) + "</button>") : "") +
 			"</div>";
 
 		openModal({
 			title:
 				options.title ||
 				(receipt.is_return
-					? "Credit note saved"
+					? t("Credit note saved")
 					: status === "created" || status === "duplicate"
-					? "Bill complete"
-					: "Bill saved"),
+					? t("Bill complete")
+					: t("Bill saved")),
 			html: body,
 			hideOk: true,
-			cancelText: options.cancelText || "New bill",
+			cancelText: options.cancelText || t("New bill"),
 		});
 
 		// Rendered up front so the share sheet opens straight from the tap (some
@@ -2743,19 +2827,19 @@
 			shareButton.addEventListener("click", function () {
 				var label = shareButton.textContent;
 				shareButton.disabled = true;
-				shareButton.textContent = "Preparing…";
-				var note = result && result.invoice ? "Bill " + result.invoice : "Bill";
+				shareButton.textContent = t("Preparing…");
+				var note = result && result.invoice ? t("Bill") + " " + result.invoice : t("Bill");
 				(receiptFile ? Promise.resolve(receiptFile) : imageReady)
 					.then(function (file) {
 						if (!file) {
-							toast("Could not prepare the receipt image", "error");
+							toast(t("Could not prepare the receipt image"), "error");
 							return null;
 						}
 						return shareReceiptImage(file, note).then(function (outcome) {
 							if (outcome === "shared") {
-								toast("Receipt image shared", "success");
+								toast(t("Receipt image shared"), "success");
 							} else {
-								toast("Receipt image saved — attach it in WhatsApp");
+								toast(t("Receipt image saved — attach it in WhatsApp"));
 							}
 						});
 					})
@@ -2764,7 +2848,7 @@
 						if (error && error.name === "AbortError") {
 							return;
 						}
-						toast("Could not share the receipt image", "error");
+						toast(t("Could not share the receipt image"), "error");
 					})
 					.then(function () {
 						shareButton.disabled = false;
@@ -2790,29 +2874,29 @@
 
 	function sendBillOnWhatsApp(invoice, button) {
 		if (!navigator.onLine) {
-			toast("Connect to the internet to send on WhatsApp", "error");
+			toast(t("Connect to the internet to send on WhatsApp"), "error");
 			return;
 		}
 
 		var label = button.textContent;
 		button.disabled = true;
-		button.textContent = "Sending…";
+		button.textContent = t("Sending…");
 
-		RetailSync.api("whatsapp.send_invoice", { invoice: invoice })
+		RetailSync.api("whatsapp.send_invoice", { invoice: invoice, language: language })
 			.then(function (outcome) {
 				if (outcome && outcome.status === "failed") {
-					toast(outcome.error || "Could not send on WhatsApp", "error");
+					toast(outcome.error || t("Could not send on WhatsApp"), "error");
 				} else if (outcome && outcome.status === "already_sent") {
-					toast("Bill was already sent on WhatsApp", "success");
+					toast(t("Bill was already sent on WhatsApp"), "success");
 				} else {
 					toast(
-						"Bill sent on WhatsApp" + (outcome && outcome.phone ? " to " + outcome.phone : ""),
+						(outcome && outcome.phone ? t("Bill sent on WhatsApp to {0}", outcome.phone) : t("Bill sent on WhatsApp")),
 						"success"
 					);
 				}
 			})
 			.catch(function (error) {
-				toast((error && error.message) || "Could not send on WhatsApp", "error");
+				toast((error && error.message) || t("Could not send on WhatsApp"), "error");
 			})
 			.then(function () {
 				button.disabled = false;
@@ -2837,11 +2921,11 @@
 				var PAD = 40;
 				var INNER = WIDTH - PAD * 2;
 				var fonts = {
-					title: "bold 34px 'Segoe UI', Arial, sans-serif",
-					big: "bold 24px 'Segoe UI', Arial, sans-serif",
-					body: "20px ui-monospace, Menlo, Consolas, monospace",
-					bodyBold: "bold 20px ui-monospace, Menlo, Consolas, monospace",
-					small: "18px ui-monospace, Menlo, Consolas, monospace",
+					title: "bold 34px 'Segoe UI', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Malayalam', Arial, sans-serif",
+					big: "bold 24px 'Segoe UI', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Malayalam', Arial, sans-serif",
+					body: "20px 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Malayalam', Arial, sans-serif",
+					bodyBold: "bold 20px 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Malayalam', Arial, sans-serif",
+					small: "18px 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Malayalam', Arial, sans-serif",
 				};
 				var rows = [];
 
@@ -2875,18 +2959,26 @@
 						text: String(value),
 						font: options.font || fonts.body,
 						align: options.align || "left",
-						height: options.height || 28,
+						height: options.height || 34,
 						color: options.color || "#1f2430",
 					});
 				}
 
 				function pair(left, right, options) {
 					options = options || {};
+					var font = options.font || fonts.small;
+					var rightText = String(right);
+					var available = INNER - widthOf(rightText, font) - 24;
+					if (widthOf(String(left), font) > available || available < 80) {
+						wrap(String(left), font, INNER).forEach(function (part) { line(part, { font: font, height: 32 }); });
+						wrap(rightText, font, INNER).forEach(function (part) { line(part, { font: font, height: 32 }); });
+						return;
+					}
 					rows.push({
 						left: String(left),
 						right: String(right),
 						font: options.font || fonts.small,
-						height: options.height || 26,
+						height: options.height || 32,
 						color: options.color || "#1f2430",
 					});
 				}
@@ -2906,7 +2998,7 @@
 				var branch = state.branch || {};
 				var warehouse = state.warehouse || {};
 
-				line(branch.branch_name || branch.name || "Retail store", {
+				line(branch.branch_name || branch.name || t("Retail store"), {
 					font: fonts.title,
 					align: "center",
 					height: 46,
@@ -2919,14 +3011,14 @@
 					});
 				}
 				if (receipt.is_return) {
-					line("CREDIT NOTE", {
+					line(t("CREDIT NOTE"), {
 						font: fonts.big,
 						align: "center",
 						height: 30,
 						color: "#b42318",
 					});
 				} else if (receipt.gstin) {
-					line("TAX INVOICE", { font: fonts.big, align: "center", height: 30 });
+					line(t("TAX INVOICE"), { font: fonts.big, align: "center", height: 30 });
 				}
 				if (branch.gstin) {
 					line("GSTIN: " + branch.gstin, { align: "center", height: 22, color: "#6b7280" });
@@ -2935,7 +3027,7 @@
 					line(receipt.posting_datetime, { align: "center", height: 24, color: "#6b7280" });
 				}
 				if (invoiceNo) {
-					line("Bill " + invoiceNo, { font: fonts.big, align: "center", height: 32 });
+					line(t("Bill") + " " + invoiceNo, { font: fonts.big, align: "center", height: 32 });
 				}
 				rule();
 
@@ -2948,28 +3040,28 @@
 				});
 				rule();
 
-				pair("Subtotal", amount(receipt.totals.net));
+				pair(t("Subtotal"), amount(receipt.totals.net));
 				if (round(receipt.totals.discount)) {
-					pair("Discount", "-" + amount(receipt.totals.discount));
+					pair(t("Discount"), "-" + amount(receipt.totals.discount));
 				}
-				pair("Tax", amount(receipt.totals.tax));
-				pair("Total", amount(receipt.totals.grand), {
-					font: "bold 24px ui-monospace, Menlo, Consolas, monospace",
+				pair(t("Tax"), amount(receipt.totals.tax));
+				pair(t("Total"), amount(receipt.totals.grand), {
+					font: "bold 24px 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Malayalam', Arial, sans-serif",
 					height: 38,
 				});
-				pair(receipt.mode || "Paid", amount(receipt.tendered || receipt.totals.grand));
+				pair(displayMode(receipt.mode || "Paid"), amount(receipt.tendered || receipt.totals.grand));
 				if (receipt.change) {
-					pair("Change", amount(receipt.change));
+					pair(t("Change"), amount(receipt.change));
 				}
 				if (receipt.customer) {
 					gap(10);
-					pair("Customer", receipt.customer, { font: fonts.body, height: 30 });
+					pair(t("Customer"), receipt.customer, { font: fonts.body, height: 30 });
 				}
 				if (receipt.gstin) {
 					pair("GSTIN", receipt.gstin);
 				}
 				if (receipt.cashier) {
-					pair("Cashier", receipt.cashier);
+					pair(t("Cashier"), receipt.cashier);
 				}
 				if (branch.receipt_footer) {
 					gap(16);
@@ -2978,7 +3070,7 @@
 					});
 				}
 				gap(18);
-				line("Thank you!", { font: fonts.big, align: "center", height: 32 });
+				line(t("Thank you!"), { font: fonts.big, align: "center", height: 32 });
 				gap(6);
 
 				var height =
@@ -3036,7 +3128,7 @@
 
 	function shareReceiptImage(file, note) {
 		if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-			return navigator.share({ files: [file], title: "Receipt", text: note || "" }).then(function () {
+			return navigator.share({ files: [file], title: t("Receipt"), text: note || "" }).then(function () {
 				return "shared";
 			});
 		}
@@ -3060,11 +3152,11 @@
 	function renderReceiptText(receipt) {
 		var branch = state.branch || {};
 		var lines = [];
-		lines.push(branch.branch_name || branch.name || "Retail store");
+		lines.push(branch.branch_name || branch.name || t("Retail store"));
 		if (receipt.is_return) {
-			lines.push("CREDIT NOTE");
+			lines.push(t("CREDIT NOTE"));
 		} else if (receipt.gstin) {
-			lines.push("TAX INVOICE");
+			lines.push(t("TAX INVOICE"));
 		}
 		if (branch.gstin) {
 			lines.push("GSTIN: " + branch.gstin);
@@ -3079,44 +3171,44 @@
 			lines.push("  " + line.qty + " x " + round(line.rate).toFixed(2) + "   " + round(line.total).toFixed(2));
 		});
 		lines.push("");
-		lines.push("Subtotal      " + round(receipt.totals.net).toFixed(2));
-		lines.push("Tax           " + round(receipt.totals.tax).toFixed(2));
-		lines.push("TOTAL         " + round(receipt.totals.grand).toFixed(2));
+		lines.push(t("Subtotal") + ": " + round(receipt.totals.net).toFixed(2));
+		lines.push(t("Tax") + ": " + round(receipt.totals.tax).toFixed(2));
+		lines.push(t("TOTAL") + ": " + round(receipt.totals.grand).toFixed(2));
 		if (receipt.totals.discount) {
 			// line and bill discounts are already taken off the lines above
-			lines.push("You saved     " + round(receipt.totals.discount).toFixed(2));
+			lines.push(t("You saved") + ": " + round(receipt.totals.discount).toFixed(2));
 		}
-		lines.push(receipt.mode + "          " + round(receipt.tendered || receipt.totals.grand).toFixed(2));
+		lines.push(displayMode(receipt.mode) + "          " + round(receipt.tendered || receipt.totals.grand).toFixed(2));
 		if (receipt.change) {
-			lines.push("Change        " + round(receipt.change).toFixed(2));
+			lines.push(t("Change") + ": " + round(receipt.change).toFixed(2));
 		}
 		if (receipt.customer) {
 			lines.push("");
-			lines.push("Customer: " + receipt.customer);
+			lines.push(t("Customer") + ": " + receipt.customer);
 		}
 		if (receipt.gstin) {
 			lines.push("GSTIN: " + receipt.gstin);
 		}
 		if (receipt.cashier) {
-			lines.push("Cashier: " + receipt.cashier);
+			lines.push(t("Cashier") + ": " + receipt.cashier);
 		}
 		if (branch.receipt_footer) {
 			lines.push("");
 			lines.push(branch.receipt_footer);
 		}
 		lines.push("");
-		lines.push("Thank you!");
+		lines.push(t("Thank you!"));
 		return lines.join("\n");
 	}
 
 	function printReceipt(text) {
 		var win = global.open("", "_blank", "width=380,height=640");
 		if (!win) {
-			toast("Allow pop-ups to print a receipt", "error");
+			toast(t("Allow pop-ups to print a receipt"), "error");
 			return;
 		}
 		win.document.write(
-			"<html><head><title>Receipt</title><style>body{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;padding:12px}</style></head><body>" +
+			("<html lang='" + language + "'><head><meta charset='utf-8'><title>" + esc(t("Receipt")) + "</title><style>body{font-family:Arial,'Noto Sans Tamil','Noto Sans Kannada','Noto Sans Devanagari','Noto Sans Telugu','Noto Sans Malayalam',sans-serif;line-height:1.55;overflow-wrap:anywhere;font-size:12px;white-space:pre-wrap;padding:12px}</style></head><body>") +
 				esc(text) +
 				"</body></html>"
 		);

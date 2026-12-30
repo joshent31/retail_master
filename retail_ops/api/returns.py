@@ -148,7 +148,7 @@ def get_returnable(invoice):
 
 
 @frappe.whitelist()
-def create_return(invoice, items, refund_mode="Cash", reason=None):
+def create_return(invoice, items, refund_mode="Cash", reason=None, language="en"):
 	"""Post a credit note. ``items`` is a JSON list of {product, qty}."""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Please sign in to use the POS"), frappe.PermissionError)
@@ -166,6 +166,7 @@ def create_return(invoice, items, refund_mode="Cash", reason=None):
 	)
 
 	payload = {
+		"language": language,
 		"branch": branch_doc.branch,
 		"warehouse": branch_doc.warehouse,
 		"customer_name": branch_doc.customer_name,

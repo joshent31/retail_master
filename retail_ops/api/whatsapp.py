@@ -8,7 +8,7 @@ from retail_ops.whatsapp import send_bill
 
 
 @frappe.whitelist()
-def send_invoice(invoice, phone=None, force=False):
+def send_invoice(invoice, phone=None, force=False, language="en"):
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Please sign in to use the POS"), frappe.PermissionError)
 	if not frappe.has_permission("Retail Invoice", "read", invoice):
@@ -16,7 +16,7 @@ def send_invoice(invoice, phone=None, force=False):
 
 	doc = frappe.get_doc("Retail Invoice", invoice)
 	assert_branch_access(doc.branch)
-	return send_bill(doc, number=phone, force=cint_bool(force))
+	return send_bill(doc, number=phone, force=cint_bool(force), language=language)
 
 
 def cint_bool(value):
