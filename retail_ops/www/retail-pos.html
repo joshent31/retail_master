@@ -54,16 +54,32 @@
 	<div class="rp-alert">{{ setup_hint }}</div>
 	{% endif %}
 
-	<div class="rp-offline-warning" id="rp-offline-warning" hidden>
+	<div class="rp-offline-warning" id="rp-offline-warning" role="status" hidden>
 		You are offline. Bills are stored on this device and will sync automatically when the connection returns.
 	</div>
+
+	<nav class="rp-tabbar" id="rp-tabbar" aria-label="Billing sections">
+		<button class="rp-tab" type="button" data-tab="products" aria-pressed="true">
+			<span>Products</span>
+		</button>
+		<button class="rp-tab" type="button" data-tab="cart" aria-pressed="false">
+			<span>Bill <span class="rp-tab-count" id="rp-tab-count" hidden>0</span></span>
+			<span class="rp-tab-total" id="rp-tab-total"></span>
+		</button>
+		<button class="rp-tab" type="button" data-tab="history" aria-pressed="false">
+			<span>History</span>
+		</button>
+		<button class="rp-tab" type="button" data-tab="menu" aria-pressed="false">
+			<span>Day &amp; sync</span>
+		</button>
+	</nav>
 
 	<main class="rp-main">
 		<section class="rp-history" id="rp-history" aria-label="Bill history">
 			<div class="rp-history-head">
-				<strong>History</strong>
+				<h2>Bill history</h2>
 				<div class="rp-history-search">
-					<input id="rp-history-query" type="search" autocomplete="off" placeholder="Bill no, customer, mobile or product" />
+					<input aria-label="Search bill history" id="rp-history-query" type="search" autocomplete="off" placeholder="Bill no, customer, mobile or product" />
 					<button class="rp-btn" id="rp-history-refresh" type="button">Refresh</button>
 				</div>
 				<div class="rp-chips" id="rp-history-types">
@@ -76,11 +92,15 @@
 			<div class="rp-empty" id="rp-history-empty" hidden>No bills match.</div>
 		</section>
 
-		<section class="rp-catalog">
+		<section class="rp-catalog" aria-labelledby="rp-catalog-title">
+			<div class="rp-section-head">
+				<h2 id="rp-catalog-title">Products</h2>
+				<span id="rp-results" class="rp-muted" aria-live="polite"></span>
+			</div>
 			<div class="rp-search">
-				<input id="rp-search" type="search" autocomplete="off" placeholder="Scan barcode or search product (F2)" />
+				<input aria-label="Search products or scan barcode" id="rp-search" type="search" autocomplete="off" placeholder="Scan barcode or search product (F2)" />
 				<button class="rp-btn" id="rp-scan" type="button" title="Scan a barcode with the camera" aria-label="Scan barcode with the camera">Scan</button>
-				<button class="rp-btn" id="rp-search-clear" title="Clear search">×</button>
+				<button class="rp-btn" id="rp-search-clear" type="button" title="Clear search" aria-label="Clear search">×</button>
 			</div>
 			<div class="rp-chips" id="rp-categories"></div>
 			<div class="rp-grid" id="rp-products"></div>
@@ -89,7 +109,7 @@
 
 		<aside class="rp-cart">
 			<div class="rp-cart-head">
-				<strong>Current bill</strong>
+				<h2>Current bill</h2>
 				<span class="rp-cart-head-actions">
 					<button class="rp-link" id="rp-history-open" type="button">History</button>
 					<button class="rp-link" id="rp-return" type="button">Return</button>
@@ -97,9 +117,10 @@
 				</span>
 			</div>
 			<div class="rp-customer">
-				<input id="rp-customer-name" type="text" placeholder="Customer name (optional)" />
-				<input id="rp-customer-mobile" type="tel" placeholder="Mobile (optional)" />
-				<input id="rp-customer-gstin" type="text" placeholder="GSTIN for a tax invoice (optional)" maxlength="15" autocapitalize="characters" />
+				<div class="rp-customer-title">Customer details <span class="rp-muted">Optional</span></div>
+				<input aria-label="Customer name" id="rp-customer-name" type="text" placeholder="Customer name (optional)" />
+				<input aria-label="Customer mobile" id="rp-customer-mobile" type="tel" placeholder="Mobile (optional)" />
+				<input aria-label="Customer GSTIN" id="rp-customer-gstin" type="text" placeholder="GSTIN for a tax invoice (optional)" maxlength="15" autocapitalize="characters" />
 				<div class="rp-customer-points" id="rp-customer-points" hidden></div>
 				<button class="rp-link" id="rp-customer-due" type="button" hidden></button>
 			</div>
@@ -129,32 +150,18 @@
 					<span>Received</span>
 					<input id="rp-tendered" type="number" min="0" step="0.01" inputmode="decimal" />
 				</label>
-				<button class="rp-btn rp-btn-primary" id="rp-checkout">Charge <span id="rp-cart-count">0</span></button>
+				<button class="rp-btn rp-btn-primary" id="rp-checkout">Charge bill <span class="rp-charge-count"><span id="rp-cart-count">0</span> items</span></button>
 			</div>
 			<div class="rp-hint" id="rp-day-hint"></div>
 		</aside>
 	</main>
 
-	<nav class="rp-tabbar" id="rp-tabbar" aria-label="Billing sections">
-		<button class="rp-tab" type="button" data-tab="products" aria-selected="true">
-			<span>Products</span>
-		</button>
-		<button class="rp-tab" type="button" data-tab="cart" aria-selected="false">
-			<span>Bill <span class="rp-tab-count" id="rp-tab-count" hidden>0</span></span>
-			<span class="rp-tab-total" id="rp-tab-total"></span>
-		</button>
-		<button class="rp-tab" type="button" data-tab="history" aria-selected="false">
-			<span>History</span>
-		</button>
-		<button class="rp-tab" type="button" data-tab="menu" aria-selected="false">
-			<span>Day &amp; sync</span>
-		</button>
-	</nav>
+
 </div>
 
 <div class="rp-modal-root" id="rp-modal" hidden>
 	<div class="rp-modal-backdrop"></div>
-	<div class="rp-modal">
+	<div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rp-modal-title">
 		<h3 id="rp-modal-title"></h3>
 		<div class="rp-modal-body" id="rp-modal-body"></div>
 		<div class="rp-modal-actions">
@@ -172,7 +179,7 @@
 	</div>
 </div>
 
-<div class="rp-toasts" id="rp-toasts"></div>
+<div class="rp-toasts" id="rp-toasts" role="status" aria-live="polite"></div>
 
 <script>
 	window.RP_CONFIG = {
