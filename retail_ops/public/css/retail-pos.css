@@ -1549,3 +1549,17 @@ button.rp-pill.rp-install {
   .ra-content { padding: 12px; }
   .rp-admin-toggle { min-height: 42px; }
 }
+
+/* Simple accounting, using the same management visual language. */
+.rp-app.is-accounting-view > .rp-main,
+.rp-app.is-accounting-view > .rp-tabbar,
+.rp-app.is-accounting-view #rp-admin-toggle,
+.rp-app.is-admin-view #rp-accounting-toggle { display: none !important; }
+.ra-period { background: #fff; border: 1px solid #dfe6e2; padding: 15px; border-radius: 12px; align-items: end; }
+.ra-account-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.ra-account-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 12px; margin-bottom: 20px; }
+.ra-account-card { display: grid; gap: 8px; border: 1px solid #dfe6e2; border-radius: 12px; padding: 16px; background: #f8fbf9; }
+.ra-account-card strong { color: #1f7a5c; font-size: 22px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ra-account-foot { color: #5f7067; font-size: 12px; margin-top: 16px; }
+#rp-accounting .ra-editor { border: 1px solid #dfe6e2; border-radius: 10px; padding: 12px; margin: 14px 0; }
+#rp-accounting .ra-table { font-variant-numeric: tabular-nums; }

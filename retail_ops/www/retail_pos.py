@@ -2,6 +2,7 @@ import frappe
 
 from retail_ops.pos_languages import normalize_language, pos_translations
 from retail_ops.utils import is_retail_admin
+from retail_ops.api.accounting import can_access_accounting
 
 no_cache = 1
 
@@ -20,6 +21,7 @@ def get_context(context):
 	context.csrf_token = _csrf_token()
 	context.roles = frappe.get_roles()
 	context.pos_admin = is_retail_admin()
+	context.pos_accounting = can_access_accounting()
 	context.branch_count = frappe.db.count("Retail Branch", {"is_active": 1})
 
 	if not context.branch_count:

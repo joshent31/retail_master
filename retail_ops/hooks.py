@@ -56,6 +56,7 @@ permission_query_conditions = {
     "Retail Customer Receipt": "retail_ops.permissions.customer_receipt_query_conditions",
     "Retail Purchase Return": "retail_ops.permissions.purchase_return_query_conditions",
     "Retail Stock Adjustment": "retail_ops.permissions.stock_adjustment_query_conditions",
+    "Retail Expense": "retail_ops.permissions.expense_query_conditions",
 }
 
 has_permission = {
@@ -71,11 +72,14 @@ has_permission = {
     "Retail Customer Receipt": "retail_ops.permissions.document_has_permission",
     "Retail Purchase Return": "retail_ops.permissions.document_has_permission",
     "Retail Stock Adjustment": "retail_ops.permissions.document_has_permission",
+    "Retail Expense": "retail_ops.permissions.document_has_permission",
 }
 
 # ---------------------------------------------------------------------------
 # Install / migrate
 # ---------------------------------------------------------------------------
+before_install = "retail_ops.install.create_roles"
+before_migrate = "retail_ops.install.create_roles"
 after_install = "retail_ops.install.after_install"
 after_migrate = "retail_ops.install.after_migrate"
 

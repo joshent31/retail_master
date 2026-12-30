@@ -9,7 +9,7 @@
  */
 // bump the version whenever the POS shell changes, so installed terminals
 // replace the cached CSS/JS on their next visit
-var CACHE_NAME = "retail-ops-v12";
+var CACHE_NAME = "retail-ops-v13";
 var SHELL = [
 	"/retail-pos",
 	"/assets/retail_ops/manifest.json",
@@ -20,6 +20,7 @@ var SHELL = [
 	"/assets/retail_ops/js/sync.js",
 	"/assets/retail_ops/js/pos.js",
 	"/assets/retail_ops/js/pos-admin.js",
+	"/assets/retail_ops/js/pos-accounting.js",
 ];
 
 self.addEventListener("install", function (event) {

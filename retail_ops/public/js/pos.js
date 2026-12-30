@@ -470,7 +470,7 @@
 		document.addEventListener("keydown", function (event) {
 			if (event.key === "F2") {
 				event.preventDefault();
-				if (!dom["rp-modal"].hidden || !dom["rp-scanner"].hidden || dom["rp-app"].classList.contains("is-admin-view")) return;
+				if (!dom["rp-modal"].hidden || !dom["rp-scanner"].hidden || (dom["rp-app"].classList.contains("is-admin-view") || dom["rp-app"].classList.contains("is-accounting-view"))) return;
 				setTab("products");
 				dom["rp-search"].focus();
 				dom["rp-search"].select();

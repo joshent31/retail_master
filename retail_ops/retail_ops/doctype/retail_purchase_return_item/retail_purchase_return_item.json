@@ -13,6 +13,13 @@
   "qty",
   "rate",
   "amount",
+  "hsn_code",
+  "gst_rate",
+  "cgst_amount",
+  "sgst_amount",
+  "igst_amount",
+  "gst_amount",
+  "total_amount",
   "batch_no",
   "expiry_date"
  ],
@@ -66,6 +73,46 @@
    "fieldname": "amount",
    "fieldtype": "Currency",
    "label": "Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "hsn_code",
+   "label": "HSN Code",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "gst_rate",
+   "label": "Purchase GST Rate",
+   "fieldtype": "Percent"
+  },
+  {
+   "fieldname": "cgst_amount",
+   "label": "CGST",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sgst_amount",
+   "label": "SGST",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "igst_amount",
+   "label": "IGST",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gst_amount",
+   "label": "Purchase GST",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total_amount",
+   "label": "Total Amount",
+   "fieldtype": "Currency",
    "read_only": 1
   },
   {

@@ -1,0 +1,132 @@
+{
+ "doctype": "DocType",
+ "name": "Retail Expense",
+ "module": "Retail Ops",
+ "autoname": "format:EXP-{YYYY}-{#####}",
+ "is_submittable": 1,
+ "track_changes": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "branch",
+  "expense_date",
+  "category",
+  "payee",
+  "amount",
+  "mode",
+  "reference_no",
+  "remarks",
+  "request_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "branch",
+   "label": "Branch",
+   "fieldtype": "Link",
+   "options": "Retail Branch",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "expense_date",
+   "label": "Expense Date",
+   "fieldtype": "Date",
+   "default": "Today",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "category",
+   "label": "Expense Category",
+   "fieldtype": "Select",
+   "options": "Rent\nSalary\nElectricity\nTransport\nPackaging\nMaintenance\nOther",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "payee",
+   "label": "Paid To",
+   "fieldtype": "Data",
+   "reqd": 1
+  },
+  {
+   "fieldname": "amount",
+   "label": "Amount",
+   "fieldtype": "Currency",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "mode",
+   "label": "Payment Mode",
+   "fieldtype": "Select",
+   "options": "Cash\nBank\nUPI\nCard",
+   "reqd": 1,
+   "default": "Cash"
+  },
+  {
+   "fieldname": "reference_no",
+   "label": "Reference No",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "remarks",
+   "label": "Remarks",
+   "fieldtype": "Small Text"
+  },
+  {
+   "fieldname": "request_id",
+   "label": "Request ID",
+   "fieldtype": "Data",
+   "read_only": 1,
+   "hidden": 1,
+   "unique": 1,
+   "set_only_once": 1
+  }
+ ],
+ "permissions": [
+  {
+   "role": "Retail Admin",
+   "read": 1,
+   "create": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Retail Accountant",
+   "read": 1,
+   "create": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "System Manager",
+   "read": 1,
+   "create": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "creation": "2026-12-30 10:00:00.000000",
+ "modified": "2026-12-30 10:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "allow_rename": 0,
+ "naming_rule": "Expression",
+ "actions": [],
+ "links": [],
+ "states": []
+}

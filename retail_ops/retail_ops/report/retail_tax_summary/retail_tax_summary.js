@@ -29,7 +29,7 @@ frappe.query_reports["Retail Tax Summary"] = {
 		},
 	],
 	onload: function (report) {
-		report.page.add_inner_button(__("Download GSTR-1"), function () {
+		report.page.add_inner_button(__("Download GSTR-1 draft (legacy)"), function () {
 			var filters = report.get_values() || {};
 			frappe.call({
 				method: "retail_ops.gstr1.get_gstr1",
@@ -41,13 +41,13 @@ frappe.query_reports["Retail Tax Summary"] = {
 				freeze: true,
 				freeze_message: __("Building the return…"),
 				callback: function (response) {
-					var document = response && response.message;
-					if (!document) {
+					var draft = response && response.message;
+					if (!draft) {
 						return;
 					}
-					var name = document.filename || "GSTR1.json";
-					delete document.filename;
-					var blob = new Blob([JSON.stringify(document, null, 1)], {
+					var name = draft.filename || "GSTR1.json";
+					delete draft.filename;
+					var blob = new Blob([JSON.stringify(draft, null, 1)], {
 						type: "application/json",
 					});
 					var link = document.createElement("a");
@@ -60,7 +60,7 @@ frappe.query_reports["Retail Tax Summary"] = {
 						link.remove();
 					}, 1000);
 					frappe.show_alert({
-						message: __("GSTR-1 written — check it in the GST offline tool before uploading"),
+						message: __("Legacy draft — validate against the current GST format before using it"),
 						indicator: "green",
 					});
 				},

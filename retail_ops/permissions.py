@@ -76,6 +76,10 @@ def purchase_return_query_conditions(user):
 	return _branch_condition(user, "Retail Purchase Return")
 
 
+def expense_query_conditions(user):
+	return _branch_condition(user, "Retail Expense")
+
+
 def stock_adjustment_query_conditions(user):
 	return _branch_condition(user, "Retail Stock Adjustment")
 

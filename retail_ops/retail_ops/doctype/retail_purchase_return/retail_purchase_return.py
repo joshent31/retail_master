@@ -11,6 +11,7 @@ from frappe import _  # noqa: F401  (used in the messages thrown here)
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate
 
+from retail_ops.purchase_tax import calculate_purchase_tax
 from retail_ops.stock import add_batch_qty, apply_stock_delta, consume_batches
 from retail_ops.utils import assert_branch_access, get_branch, get_warehouse
 
@@ -120,6 +121,7 @@ class RetailPurchaseReturn(Document):
 
 		self.total_qty = flt(total_qty, 3)
 		self.total_amount = flt(total_amount, 2)
+		calculate_purchase_tax(self, is_return=True)
 
 		if not cint(branch.get("allow_negative_stock")):
 			for row in self.items:

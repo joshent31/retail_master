@@ -35,10 +35,9 @@ def _tax_period(to_date):
 
 
 def _gstin(branch):
-	if branch:
-		gstin = frappe.db.get_value("Retail Branch", branch, "gstin")
-	else:
-		gstin = frappe.db.get_value("Retail Branch", {"is_active": 1}, "gstin")
+	if not branch:
+		frappe.throw(_("Select a single branch before preparing GST data"), frappe.ValidationError)
+	gstin = frappe.db.get_value("Retail Branch", branch, "gstin")
 	if not gstin:
 		frappe.throw(
 			_("Set the GSTIN on the branch before filing"), frappe.ValidationError
@@ -146,12 +145,15 @@ def _item_details(items, sign=1):
 
 
 def build_gstr1(from_date, to_date, branch=None):
-	"""The GSTR-1 document for a month (or any date range)."""
+	"""Legacy GSTR-1 draft; always scope it to a single branch."""
+	if not branch:
+		frappe.throw(_("Select a single branch before preparing GST data"), frappe.ValidationError)
 	branches = report_branch_filter({"branch": branch})
 	if branches is not None and not branches:
 		return {"gstin": "", "fp": _tax_period(to_date), "version": "GSTR1", "b2b": [], "b2cs": []}
 
-	invoices = _group_invoices(_invoice_rows(getdate(from_date), getdate(to_date), branches))
+	rows = _invoice_rows(getdate(from_date), getdate(to_date), branches)
+	invoices = _group_invoices(rows)
 
 	b2b = {}
 	b2cs = {}
@@ -159,31 +161,24 @@ def build_gstr1(from_date, to_date, branch=None):
 	cdnur = []
 	hsn = {}
 
+	# Invoice-level items are grouped by rate, but HSN reporting must preserve
+	# distinct HSNs even when their GST rates are identical.
+	for row in rows:
+		key = ((row.hsn_code or "").strip(), flt(row.tax_rate))
+		bucket = hsn.setdefault(key, {"hsn_sc": key[0], "rt": key[1], "qty": 0.0,
+			"txval": 0.0, "camt": 0.0, "samt": 0.0, "iamt": 0.0})
+		bucket["qty"] += flt(row.qty)
+		bucket["txval"] += flt(row.amount)
+		bucket["camt"] += flt(row.cgst_amount)
+		bucket["samt"] += flt(row.sgst_amount)
+		bucket["iamt"] += flt(row.igst_amount)
+
 	for invoice in invoices:
 		pos = invoice["place_of_supply"] or ""
 		inter_state = any(item["igst"] for item in invoice["items"].values())
 		sply_ty = "INTER" if inter_state else "INTRA"
 		registered = bool(invoice["customer_gstin"])
 
-		# HSN summary covers both sales and returns, netted out
-		for rate, item in invoice["items"].items():
-			key = (item["hsn"] or "", flt(rate))
-			bucket = hsn.get(key)
-			if not bucket:
-				bucket = hsn[key] = {
-					"hsn_sc": item["hsn"] or "",
-					"rt": flt(rate),
-					"qty": 0.0,
-					"txval": 0.0,
-					"camt": 0.0,
-					"samt": 0.0,
-					"iamt": 0.0,
-				}
-			bucket["qty"] += flt(item["qty"])
-			bucket["txval"] += flt(item["taxable"])
-			bucket["camt"] += flt(item["cgst"])
-			bucket["samt"] += flt(item["sgst"])
-			bucket["iamt"] += flt(item["igst"])
 
 		if invoice["is_return"]:
 			if registered:

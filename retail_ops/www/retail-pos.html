@@ -40,6 +40,9 @@
 			{% if pos_admin %}
 			<button class="rp-btn rp-btn-primary rp-admin-toggle" id="rp-admin-toggle" type="button" hidden>Management</button>
 			{% endif %}
+			{% if pos_accounting %}
+			<button class="rp-btn rp-btn-primary" id="rp-accounting-toggle" type="button" hidden>Accounts &amp; GST</button>
+			{% endif %}
 			<button class="rp-pill" id="rp-day-pill" type="button" title="Day and sync settings">Day closed</button>
 			<span class="rp-pill" id="rp-net-pill">Checking…</span>
 			<span class="rp-queue" id="rp-queue" hidden></span>
@@ -89,6 +92,9 @@
 
 	{% if pos_admin %}
 	<section id="rp-admin" class="rp-admin" aria-label="Management" hidden></section>
+	{% endif %}
+	{% if pos_accounting %}
+	<section id="rp-accounting" class="rp-admin" aria-label="Accounts and GST" hidden></section>
 	{% endif %}
 	<main class="rp-main">
 		<section class="rp-history" id="rp-history" aria-label="Bill history">
@@ -210,4 +216,5 @@
 <script src="/assets/retail_ops/js/sync.js"></script>
 <script src="/assets/retail_ops/js/pos.js"></script>
 <script src="/assets/retail_ops/js/pos-admin.js"></script>
+<script src="/assets/retail_ops/js/pos-accounting.js"></script>
 {% endblock %}

@@ -2,6 +2,7 @@ import frappe
 
 # Role -> description used when the app is installed.
 ROLES = {
+	"Retail Accountant": "Branch-scoped retail accounting, expenses and GST reports.",
 	"Retail Admin": "Full access to every branch, warehouse, product and report.",
 	"Retail Manager": "Branch manager: billing, day open/close, catalog and staff branch access.",
 	"Retail Cashier": "POS operator: bill customers and open/close the day for their own branch.",

@@ -11,14 +11,23 @@
   "warehouse",
   "supplier",
   "supplier_gstin",
+  "gst_treatment",
+  "buyer_gstin",
   "column_break_meta",
   "return_date",
   "against_receipt",
+  "supplier_credit_note_no",
+  "supplier_credit_note_date",
   "reason",
   "section_items",
   "items",
   "section_totals",
   "total_qty",
+  "taxable_total",
+  "cgst_total",
+  "sgst_total",
+  "igst_total",
+  "gst_total",
   "column_break_totals",
   "total_amount",
   "section_more",
@@ -58,6 +67,20 @@
    "read_only": 1
   },
   {
+   "fieldname": "gst_treatment",
+   "label": "Purchase GST Treatment",
+   "fieldtype": "Select",
+   "options": "Not recorded\nNo GST\nCGST + SGST\nIGST",
+   "default": "Not recorded",
+   "description": "Use the actual supplier document. Not recorded preserves legacy purchases without claiming ITC."
+  },
+  {
+   "fieldname": "buyer_gstin",
+   "label": "Buyer GSTIN",
+   "fieldtype": "Data",
+   "read_only": 1
+  },
+  {
    "fieldname": "column_break_meta",
    "fieldtype": "Column Break"
   },
@@ -75,6 +98,16 @@
    "fieldtype": "Link",
    "label": "Against Receipt",
    "options": "Retail Purchase Receipt"
+  },
+  {
+   "fieldname": "supplier_credit_note_no",
+   "label": "Supplier Credit Note No",
+   "fieldtype": "Data"
+  },
+  {
+   "fieldname": "supplier_credit_note_date",
+   "label": "Supplier Credit Note Date",
+   "fieldtype": "Date"
   },
   {
    "default": "Damaged",
@@ -105,6 +138,36 @@
    "fieldname": "total_qty",
    "fieldtype": "Float",
    "label": "Total Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "taxable_total",
+   "label": "Taxable / Net Amount",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cgst_total",
+   "label": "CGST",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sgst_total",
+   "label": "SGST",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "igst_total",
+   "label": "IGST",
+   "fieldtype": "Currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "gst_total",
+   "label": "Purchase GST",
+   "fieldtype": "Currency",
    "read_only": 1
   },
   {
