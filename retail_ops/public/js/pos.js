@@ -159,6 +159,7 @@
 			"rp-categories",
 			"rp-products",
 			"rp-products-empty",
+			"rp-results",
 			"rp-cart",
 			"rp-clear",
 			"rp-customer-name",
@@ -385,6 +386,8 @@
 		document.addEventListener("keydown", function (event) {
 			if (event.key === "F2") {
 				event.preventDefault();
+				if (!dom["rp-modal"].hidden || !dom["rp-scanner"].hidden) return;
+				setTab("products");
 				dom["rp-search"].focus();
 				dom["rp-search"].select();
 			}
@@ -726,7 +729,7 @@
 		Array.prototype.forEach.call(dom["rp-tabbar"].querySelectorAll("[data-tab]"), function (button) {
 			var active = button.getAttribute("data-tab") === tab;
 			button.classList.toggle("is-active", active);
-			button.setAttribute("aria-selected", active ? "true" : "false");
+			button.setAttribute("aria-pressed", active ? "true" : "false");
 		});
 		if (tab === "history") {
 			loadHistory();
@@ -1007,6 +1010,9 @@
 		var products = filteredProducts();
 		dom["rp-products-empty"].hidden = products.length > 0;
 		var visible = products.slice(0, 240);
+		if (dom["rp-results"]) {
+			dom["rp-results"].textContent = (visible.length < products.length ? visible.length + " of " : "") + products.length + " products";
+		}
 		dom["rp-products"].innerHTML = visible
 			.map(function (product) {
 				var qty = stockFor(product.name, state.warehouse && state.warehouse.name);
@@ -1037,7 +1043,7 @@
 					'<span class="rp-stock ' +
 					stockClass +
 					'">' +
-					esc(qty) +
+					esc(qty) + " in stock" +
 					"</span>" +
 					"</span>" +
 					"</button>"
@@ -1172,13 +1178,13 @@
 						esc(money((lineAmount(line) + lineTax(line)) * (summary.factor || 1))) +
 						"</div>" +
 						'<div class="rp-line-actions">' +
-						'<button class="rp-qty-btn" data-action="dec" data-index="' +
+						'<button class="rp-qty-btn" type="button" aria-label="Decrease quantity" data-action="dec" data-index="' +
 						index +
 						'">−</button>' +
 						'<span class="rp-qty">' +
 						esc(line.qty) +
 						"</span>" +
-						'<button class="rp-qty-btn" data-action="inc" data-index="' +
+						'<button class="rp-qty-btn" type="button" aria-label="Increase quantity" data-action="inc" data-index="' +
 						index +
 						'">+</button>' +
 						'<button class="rp-link" data-action="remove" data-index="' +
