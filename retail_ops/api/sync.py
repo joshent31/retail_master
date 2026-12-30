@@ -23,12 +23,23 @@ MAX_BATCH = 200
 
 
 @frappe.whitelist()
-def push(payload):
-	"""Replay the offline queue. Returns one result per queued item."""
+def push(payload=None, sessions=None, invoices=None, client_time=None):
+	"""Replay the offline queue. Returns one result per queued item.
+
+	The POS posts flat JSON keys (sessions, invoices, client_time), which
+	Frappe passes as keyword arguments. A single ``payload`` dict/JSON string
+	is also accepted.
+	"""
 	if frappe.session.user == "Guest":
 		frappe.throw(_("Please sign in"), frappe.PermissionError)
 
-	data = as_dict(payload)
+	data = as_dict(payload) if payload else {}
+	if sessions is not None:
+		data["sessions"] = as_dict(sessions) if isinstance(sessions, str) else sessions
+	if invoices is not None:
+		data["invoices"] = as_dict(invoices) if isinstance(invoices, str) else invoices
+	if client_time is not None:
+		data["client_time"] = client_time
 	invoices = (data.get("invoices") or [])[:MAX_BATCH]
 	sessions = (data.get("sessions") or [])[:MAX_BATCH]
 
