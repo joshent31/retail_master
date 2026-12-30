@@ -1500,3 +1500,52 @@ button.rp-pill.rp-install {
 	.rp-cart-head-actions { flex-wrap: wrap; }
 	.rp-app[lang]:not([lang="en"]) .rp-tab { min-width: 0; font-size: 11px; }
 }
+
+/* Management uses the main POS canvas; billing state stays mounted underneath. */
+.rp-app.is-admin-view > .rp-main,
+.rp-app.is-admin-view > .rp-tabbar { display: none !important; }
+.rp-admin { padding: 22px; color: var(--rp-text, #202d28); }
+.rp-admin[hidden] { display: none !important; }
+.ra-heading, .ra-line { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.ra-heading { margin-bottom: 18px; }
+.ra-heading h2, .ra-line h3, .ra-line h4 { margin: 0; }
+.ra-layout { display: grid; grid-template-columns: minmax(180px, 220px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.ra-nav, .ra-content { background: #fff; border: 1px solid #dfe6e2; border-radius: 13px; min-width: 0; }
+.ra-nav { padding: 13px; display: grid; gap: 5px; max-height: 75vh; overflow-y: auto; }
+.ra-nav .rp-btn { width: 100%; text-align: left; justify-content: flex-start; white-space: normal; min-height: 39px; }
+.ra-group { color: #60716a; font-size: 12px; margin: 10px 7px 2px; font-weight: 650; }
+.ra-content { padding: 18px; }
+.ra-search { display: flex; gap: 8px; margin: 16px 0; }
+.ra-search input { flex: 1; min-width: 0; }
+.ra-search input, .ra-field input:not([type=checkbox]), .ra-field select, .ra-field textarea {
+  background: #fff; border: 1px solid #d4ded9; border-radius: 8px; padding: 9px 11px; width: 100%; min-height: 42px;
+  font: inherit; color: inherit; min-width: 0;
+}
+.ra-field input:focus, .ra-field select:focus, .ra-field textarea:focus, .ra-search input:focus { outline: 2px solid #1f7a5c; outline-offset: 1px; }
+.ra-field input:disabled, .ra-field select:disabled, .ra-field textarea:disabled { background: #f5f7f6; opacity: 1; color: #57635f; }
+.ra-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; margin: 16px 0; }
+.ra-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; font-weight: 550; }
+.ra-field input[type=checkbox] { inline-size: 20px; block-size: 20px; accent-color: #1f7a5c; }
+.ra-field textarea { resize: vertical; }
+.ra-child { border: 1px solid #dfe6e2; background: #fafcfb; border-radius: 10px; padding: 12px; margin-top: 10px; }
+.ra-children { border-top: 1px solid #e2e8e5; padding-top: 16px; margin: 18px 0; }
+.ra-actions { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid #dfe6e2; padding-top: 16px; }
+.ra-state { color: #1f7a5c; background: #e4f2eb; border-radius: 30px; padding: 5px 12px; font-size: 13px; }
+.ra-table-wrap { overflow-x: auto; margin: 14px 0; }
+.ra-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ra-table th, .ra-table td { padding: 10px 9px; border-bottom: 1px solid #e4eae6; text-align: left; overflow-wrap: anywhere; vertical-align: middle; }
+.ra-table th { color: #5f7067; font-size: 12px; font-weight: 600; white-space: nowrap; background: #f6f8f7; }
+.ra-table td .rp-btn { min-height: 34px; padding: 5px 10px; }
+.ra-empty { text-align: center; color: #64746b; padding: 28px 10px; }
+.ra-error, .ra-notice { padding: 12px 15px; margin: 0 0 14px; border-radius: 8px; overflow-wrap: anywhere; }
+.ra-error { background: #fff1ef; color: #9e2922; }
+.ra-notice { background: #e6f4ed; color: #15563f; }
+@media (max-width: 760px) {
+  .rp-admin { padding: 12px; }
+  .ra-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ra-nav { display: flex; overflow-x: auto; align-items: center; max-height: none; gap: 6px; }
+  .ra-nav .rp-btn { width: auto; flex: 0 0 auto; white-space: nowrap; }
+  .ra-group { flex-shrink: 0; margin: 0 5px; }
+  .ra-content { padding: 12px; }
+  .rp-admin-toggle { min-height: 42px; }
+}

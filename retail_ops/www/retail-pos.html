@@ -37,6 +37,9 @@
 					<option value="ml" lang="ml">മലയാളം</option>
 				</select>
 			</label>
+			{% if pos_admin %}
+			<button class="rp-btn rp-btn-primary rp-admin-toggle" id="rp-admin-toggle" type="button" hidden>Management</button>
+			{% endif %}
 			<button class="rp-pill" id="rp-day-pill" type="button" title="Day and sync settings">Day closed</button>
 			<span class="rp-pill" id="rp-net-pill">Checking…</span>
 			<span class="rp-queue" id="rp-queue" hidden></span>
@@ -84,6 +87,9 @@
 		</button>
 	</nav>
 
+	{% if pos_admin %}
+	<section id="rp-admin" class="rp-admin" aria-label="Management" hidden></section>
+	{% endif %}
 	<main class="rp-main">
 		<section class="rp-history" id="rp-history" aria-label="Bill history">
 			<div class="rp-history-head">
@@ -203,4 +209,5 @@
 <script src="/assets/retail_ops/js/offline-db.js"></script>
 <script src="/assets/retail_ops/js/sync.js"></script>
 <script src="/assets/retail_ops/js/pos.js"></script>
+<script src="/assets/retail_ops/js/pos-admin.js"></script>
 {% endblock %}

@@ -470,7 +470,7 @@
 		document.addEventListener("keydown", function (event) {
 			if (event.key === "F2") {
 				event.preventDefault();
-				if (!dom["rp-modal"].hidden || !dom["rp-scanner"].hidden) return;
+				if (!dom["rp-modal"].hidden || !dom["rp-scanner"].hidden || dom["rp-app"].classList.contains("is-admin-view")) return;
 				setTab("products");
 				dom["rp-search"].focus();
 				dom["rp-search"].select();
@@ -3217,5 +3217,10 @@
 		win.print();
 	}
 
+	global.RetailPOS = {
+		translate: t,
+		language: function () { return language; },
+		refresh: function () { return RetailSync.refreshCatalog().then(applyBootstrap); }
+	};
 	document.addEventListener("DOMContentLoaded", boot);
 })(window);
